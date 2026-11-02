@@ -2,10 +2,42 @@
 //
 // ⚠️ 임시 데이터다. V4에서 실제 Supabase/Places 연동으로 교체하고 이 파일은 삭제한다.
 //   목적: Google API 호출 0회·비용 0원으로 편집기 UI와 상호작용(드래그·Day전환)을 먼저 완성하기.
-import type { Day, LatLng, Stop, Trip } from "@/types";
+import type { ActorRef, Day, LatLng, Stop, Trip, TripRole } from "@/types";
+import { toVoterKey } from "@/modules/party/identity";
 import { SORT_KEY_STEP } from "./sortKey";
 import { buildDaySkeleton } from "./schedule";
 import { suggestTitle, type TripDraft } from "./draft";
+
+// ──────────────────────────────────────────────────────────────
+// 목업 일행 — 담은 사람·투표자·일행 목록이 **같은 사람들**을 가리키게 한다. (V5-c)
+// ──────────────────────────────────────────────────────────────
+// 왜 한 군데 모아 두나: V5-c 전까지 담은 사람은 `g_me`/`g_friend` 문자열을 이 파일
+//   안에서 직접 적고 있었다. 일행 목록(memberStore)과 투표자(voters)가 생기면서
+//   같은 사람을 세 파일이 각자 적게 되는데, 하나라도 오타가 나면 "담은 사람이
+//   일행 목록에 없는" 상태가 조용히 만들어진다. 그래서 신원은 여기서만 만든다.
+//
+// ⚠️ 셋 다 게스트다. 주최자는 V4(로그인)에서 `{ kind: "user" }` 가 된다 —
+//    지금 user 로 적어 두면 로그인도 없이 사용자 ID 를 가진 사람이 있는 셈이 된다.
+
+export interface MockMemberSeed {
+  actor: ActorRef;
+  displayName: string;
+  role: TripRole;
+}
+
+/** 샘플 여행의 일행. 첫 줄이 주최자(= 쿠키가 없을 때의 "나")다. */
+export const MOCK_MEMBERS: readonly MockMemberSeed[] = [
+  { actor: { kind: "guest", id: "g_me" }, displayName: "지민", role: "owner" },
+  { actor: { kind: "guest", id: "g_friend" }, displayName: "민영", role: "editor" },
+  { actor: { kind: "guest", id: "g_hyunwoo" }, displayName: "현우", role: "editor" },
+  { actor: { kind: "guest", id: "g_sua" }, displayName: "수아", role: "viewer" },
+];
+
+/** 쿠키 없이 샘플 여행을 열었을 때의 "나" = 주최자. */
+export const MOCK_OWNER: MockMemberSeed = MOCK_MEMBERS[0];
+
+/** 씨앗을 적을 때 쓰는 짧은 이름 — 아래 DAY1/DAY2 가 읽기 쉬워진다. */
+const [지민, 민영, 현우] = MOCK_MEMBERS;
 
 interface MockStopSeed {
   name: string;
@@ -13,8 +45,11 @@ interface MockStopSeed {
   lng: number;
   category: "restaurant" | "cafe" | "activity";
   rating?: number;
-  voteCount?: number;
+  /** 👍 를 누른 사람들. 비면 아무도 안 누른 것. 보기 전용(수아)은 투표할 수 없다. */
+  voters?: readonly MockMemberSeed[];
   note?: string;
+  /** 담은 사람. 생략하면 주최자/민영이 번갈아 담은 것으로 둔다. */
+  addedBy?: ActorRef;
 }
 
 function buildStops(dayId: string, seeds: MockStopSeed[]): Stop[] {
@@ -33,22 +68,23 @@ function buildStops(dayId: string, seeds: MockStopSeed[]): Stop[] {
     source: "recommend",
     moodScore: null,
     note: seed.note ?? null,
-    addedBy: { kind: "guest", id: i % 2 === 0 ? "g_me" : "g_friend" },
-    voteCount: seed.voteCount ?? 0,
-    votedByMe: false,
+    addedBy: seed.addedBy ?? (i % 2 === 0 ? 지민 : 민영).actor,
+    voters: (seed.voters ?? []).map((m) => toVoterKey(m.actor)),
   }));
 }
 
+// 투표자를 일부러 섞어 둔다 — 화면에서 "나 · 민영", "민영 외 1명", "아무도 안 누름"
+//   세 모양이 **한 Day 안에 다** 나오게 해서, 표시가 깨지면 바로 눈에 보이게 한다.
 const DAY1: MockStopSeed[] = [
-  { name: "전주 한옥마을", lat: 35.8150, lng: 127.1530, category: "activity", rating: 4.4, voteCount: 2 },
-  { name: "전동성당", lat: 35.8137, lng: 127.1490, category: "activity", rating: 4.5, voteCount: 1 },
-  { name: "베테랑 칼국수", lat: 35.8161, lng: 127.1479, category: "restaurant", rating: 4.2, voteCount: 3, note: "웨이팅 길다던데" },
+  { name: "전주 한옥마을", lat: 35.8150, lng: 127.1530, category: "activity", rating: 4.4, voters: [민영, 현우] },
+  { name: "전동성당", lat: 35.8137, lng: 127.1490, category: "activity", rating: 4.5, voters: [민영] },
+  { name: "베테랑 칼국수", lat: 35.8161, lng: 127.1479, category: "restaurant", rating: 4.2, voters: [지민, 민영, 현우], note: "웨이팅 길다던데" },
   { name: "외할머니 솜씨", lat: 35.8175, lng: 127.1512, category: "cafe", rating: 4.3 },
 ];
 
 const DAY2: MockStopSeed[] = [
-  { name: "오목대", lat: 35.8158, lng: 127.1548, category: "activity", rating: 4.3, voteCount: 1 },
-  { name: "남부시장 청년몰", lat: 35.8117, lng: 127.1440, category: "restaurant", rating: 4.1 },
+  { name: "오목대", lat: 35.8158, lng: 127.1548, category: "activity", rating: 4.3, voters: [현우] },
+  { name: "남부시장 청년몰", lat: 35.8117, lng: 127.1440, category: "restaurant", rating: 4.1, addedBy: 현우.actor },
   { name: "전주 향교", lat: 35.8128, lng: 127.1562, category: "activity", rating: 4.4 },
 ];
 
@@ -97,6 +133,8 @@ export function mockCandidates(
   dayId: string,
   existingCount: number,
   base: LatLng,
+  /** 담는 사람. 생략하면 주최자 — 일행 목록에 없는 사람이 담은 것으로 보이면 안 된다. */
+  addedBy: ActorRef = MOCK_OWNER.actor,
 ): Stop[] {
   const categories = ["restaurant", "cafe", "activity"] as const;
   const names = ["주변 맛집", "주변 카페", "주변 놀거리"];
@@ -117,6 +155,7 @@ export function mockCandidates(
       lng: base.lng + dLng,
       category: categories[idx],
       rating: 4.0 + (existingCount % 5) / 10,
+      addedBy,
     },
   ]);
 }

@@ -6,8 +6,9 @@
 // V4에서 ① 후보 담기를 실제 추천/검색으로 ② 상태 변경을 Supabase 쓰기로 교체한다.
 // 그때 바뀌는 건 "핸들러 안쪽"뿐이고, 아래 UI와 모듈 호출 구조는 그대로 간다.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import type { Day, Stop, Trip, TripRole } from "@/types";
+import type { ActorRef, Day, Stop, Trip, TripMember, TripRole } from "@/types";
 import { moveStop, nextSortKey } from "@/modules/trip/reorder";
 import { dayDistanceM } from "@/modules/trip/route";
 import { draftToQuery } from "@/modules/trip/draft";
@@ -17,11 +18,13 @@ import type { PlaceSelection } from "@/modules/location/geocode";
 import { dayColor } from "@/modules/map/tripMarkers";
 import { useWeather } from "@/modules/weather/useWeather";
 import { can, denialReason } from "@/modules/party/permissions";
+import { toggleVote } from "@/modules/party/votes";
 import { markDirection } from "@/modules/shell/navDirection";
 import AppHeader from "../shell/AppHeader";
 import PageShell from "../shell/PageShell";
 import RoleBanner, { type RolePreview } from "../party/RoleBanner";
 import InviteSheet from "../party/InviteSheet";
+import MemberSheet from "../party/MemberSheet";
 import StopSearchSheet from "./StopSearchSheet";
 import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
@@ -40,6 +43,20 @@ export interface RouteEditorProps {
   role?: TripRole;
   /** 내 표시 이름(게스트 닉네임). 배너에만 쓰인다. */
   displayName?: string;
+  /**
+   * 내 신원. 투표가 내 것인지, 담은 장소가 내 것인지의 유일한 근거다. (V5-c)
+   * 서버가 쿠키를 보고 정해 준다 — 화면이 만들어 내지 않는다.
+   */
+  me?: ActorRef | null;
+  /**
+   * 일행 목록 — 투표자 이름을 붙이는 재료. (V5-c)
+   *
+   * 서버에서 **미리 받아 두는** 이유: 이름을 브라우저에서 불러오면 첫 그림에 "2명이
+   *   좋아해요"가 떴다가 잠시 뒤 "민영 · 현우"로 바뀐다. 목록은 편집기를 여는 순간
+   *   이미 알 수 있는 값이라 그 깜빡임을 겪을 이유가 없다.
+   *   (일행 시트는 열 때 **다시** 읽는다 — 그 사이 누가 들어왔을 수 있다.)
+   */
+  members?: readonly TripMember[];
   /** 목업 전용 권한 미리보기 — 함수가 아니라 평범한 값이어야 한다(RolePreview 주석 참고). */
   rolePreview?: RolePreview;
 }
@@ -49,8 +66,11 @@ export default function RouteEditor({
   baseLabel,
   role = "owner",
   displayName,
+  me = null,
+  members = [],
   rolePreview,
 }: RouteEditorProps) {
+  const router = useRouter();
   const [trip, setTrip] = useState<Trip>(initialTrip);
   const [selection, setSelection] = useState<DaySelection>(
     initialTrip.days[0]?.id ?? ALL_DAYS,
@@ -71,6 +91,8 @@ export default function RouteEditor({
    * "어느 Day 의 버튼을 눌렀는지"를 같이 기억해야 엉뚱한 날에 담긴다.
    */
   const [searchDayId, setSearchDayId] = useState<string | null>(null);
+  /** 일행 목록 시트가 열려 있는지. (V5-c) 초대 시트와 같은 이유로 열 때만 마운트한다. */
+  const [membersOpen, setMembersOpen] = useState(false);
 
   const showingAll = selection === ALL_DAYS;
   /** 지금 화면에 보이는 Day들. 전체 보기면 전부. */
@@ -87,6 +109,12 @@ export default function RouteEditor({
   const visibleStopCount = visibleDays.reduce(
     (sum, d) => sum + d.stops.length,
     0,
+  );
+
+  /** 여행 전체 방문지 — 일행별 "몇 곳 담음/투표"는 보이는 Day 가 아니라 전체 기준이다. */
+  const allStops = useMemo(
+    () => trip.days.flatMap((d) => d.stops),
+    [trip.days],
   );
 
   /** 보이는 Day들의 이동거리 합(근사치). */
@@ -151,16 +179,12 @@ export default function RouteEditor({
     if (!can(role, "stop:vote")) return;
     const day = trip.days.find((d) => d.id === dayId);
     if (!day) return;
+    // 내 voter_key 를 넣거나 뺀다 — 숫자를 ±1 하지 않는다. (V5-c)
+    //   숫자만 고치면 "3표인데 이름은 둘"이 되고, 그 어긋남은 되돌릴 방법이 없다.
     updateStops(
       dayId,
       day.stops.map((s) =>
-        s.id === stopId
-          ? {
-              ...s,
-              votedByMe: !s.votedByMe,
-              voteCount: s.voteCount + (s.votedByMe ? -1 : 1),
-            }
-          : s,
+        s.id === stopId ? { ...s, voters: toggleVote(s.voters, me) } : s,
       ),
     );
   }
@@ -180,7 +204,12 @@ export default function RouteEditor({
     if (!can(role, "stop:add")) return;
     const day = trip.days.find((d) => d.id === dayId);
     if (!day) return;
-    const [candidate] = mockCandidates(day.id, day.stops.length, trip.base);
+    const [candidate] = mockCandidates(
+      day.id,
+      day.stops.length,
+      trip.base,
+      me ?? undefined,
+    );
     if (!candidate) return;
     updateStops(dayId, [
       ...day.stops,
@@ -199,8 +228,9 @@ export default function RouteEditor({
         dayId,
         sortKey: nextSortKey(day.stops),
         selection,
-        // 목업 신원. V4 에서 서버가 정한 실제 신원으로 바뀐다.
-        addedBy: { kind: "guest", id: "g_me" },
+        // 서버가 쿠키로 정해 준 내 신원. (V5-c 전에는 "g_me" 가 박혀 있었다 —
+        //   그 상태로는 누가 담았는지가 늘 같은 사람이었다.)
+        addedBy: me,
       }),
     ]);
     setSearchDayId(null);
@@ -237,12 +267,9 @@ export default function RouteEditor({
           {/* 헤더 — 폰에서는 상단 고정 헤더가 이 일을 대신한다(제목·날짜·수정 모두).
               그래서 폰에서 남는 건 초대 버튼뿐이고, 그것마저 없는 권한(보기 전용)에서는
               아래 여백을 주지 않는다 — 안 보이는 것이 자리를 차지하면 안 된다. */}
-          <header
-            className={[
-              "flex flex-wrap items-start justify-between gap-3 lg:mb-5",
-              can(role, "invite:manage") ? "mb-5" : "mb-0",
-            ].join(" ")}
-          >
+          {/* 일행 목록은 **모든 권한**이 볼 수 있어서(MemberSheet 주석) 아래 버튼줄은
+              언제나 자리가 있다 — V5-b 처럼 권한에 따라 여백을 지울 필요가 없어졌다. */}
+          <header className="mb-5 flex flex-wrap items-start justify-between gap-3 lg:mb-5">
             <div className="hidden lg:block">
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
                 ✈️ 함께 짜는 여행 루트
@@ -267,16 +294,27 @@ export default function RouteEditor({
                 )}
               </p>
             </div>
-            {/* 초대 링크 관리도 주최자만 — 일행이 또 다른 일행을 부를 수 없다 */}
-            {can(role, "invite:manage") && (
+            <div className="flex w-full gap-2 sm:w-auto">
+              {/* 일행 목록 — 권한을 보지 않는다. 같이 짜는 사람이 누군지는
+                  권한이 아니라 화면의 일부다(members 라우트 주석). */}
               <button
                 type="button"
-                onClick={() => setInviteOpen(true)}
-                className="w-full rounded-full border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:w-auto sm:py-2"
+                onClick={() => setMembersOpen(true)}
+                className="flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
               >
-                🔗 일행 초대
+                👥 일행{members.length > 0 ? ` ${members.length}` : ""}
               </button>
-            )}
+              {/* 초대 링크 관리는 주최자만 — 일행이 또 다른 일행을 부를 수 없다 */}
+              {can(role, "invite:manage") && (
+                <button
+                  type="button"
+                  onClick={() => setInviteOpen(true)}
+                  className="flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
+                >
+                  🔗 일행 초대
+                </button>
+              )}
+            </div>
           </header>
 
           {/* 지금 무슨 권한으로 보고 있는지 — 못 하는 이유를 화면이 먼저 말한다 */}
@@ -396,6 +434,8 @@ export default function RouteEditor({
                     stops={day.stops}
                     dayIndex={day.dayIndex}
                     role={role}
+                    me={me}
+                    members={members}
                     showBase={i === 0}
                     baseLabel={baseLabel}
                     highlightedStopId={highlightedStopId}
@@ -456,6 +496,24 @@ export default function RouteEditor({
           생겼을 때 여기가 마지막 방어선이다. */}
       {inviteOpen && can(role, "invite:manage") && (
         <InviteSheet tripId={trip.id} onClose={() => setInviteOpen(false)} />
+      )}
+
+      {/* 일행 목록도 같은 이유로 셸 밖이다. 권한은 보지 않는다(모두 볼 수 있다).
+          나간 뒤에는 홈으로 보낸다 — 방금 신원을 버린 사람에게 편집기를 계속
+          보여주면 그 화면은 이미 남의 여행이다. */}
+      {membersOpen && (
+        <MemberSheet
+          tripId={trip.id}
+          stops={allStops}
+          onLeave={(path) => {
+            setMembersOpen(false);
+            markDirection("back");
+            router.push(path);
+            // 서버 컴포넌트가 **쿠키 없는 상태로** 다시 판정하게 한다(JoinForm 과 같은 이유)
+            router.refresh();
+          }}
+          onClose={() => setMembersOpen(false)}
+        />
       )}
 
       {/* 검색 시트도 같은 이유로 셸 밖이다. 권한은 여기서도 한 번 더 본다. */}

@@ -1,12 +1,15 @@
 // [여행루트] 초대 링크 도착 화면 — 토큰을 검증해 "무슨 여행·무슨 권한"까지 보여준다. (V5-b)
 //
-// 여기서 끝나는 범위(오너와 합의, 2026-11-02):
-//   ✅ 토큰 검증 · 여행 제목 · 받게 될 권한 · 폐기/만료/잘못된 링크 구분해서 거절
-//   ⏭️ 닉네임 입력 · 실제 입장 · 일행 목록 → **V5-c**
+// 범위:
+//   ✅ 토큰 검증 · 여행 제목 · 받게 될 권한 · 폐기/만료/잘못된 링크 구분해서 거절 (V5-b)
+//   ✅ 닉네임 입력 · 실제 입장 → JoinForm + POST /api/join (V5-c)
 //
-// 왜 검증까지는 V5-b 에 들어와야 했나
-//   폐기 버튼이 **정말 링크를 끊는지**를 확인할 방법이 없으면 그 기능은 만든 게 아니다.
-//   끊은 링크를 눌러서 거절당하는 걸 봐야 끝난 것이다.
+// 왜 화면과 서버가 **같은 순서로 두 번** 판정하나
+//   이 화면의 판정은 "버튼을 보여줄까"를 정하는 것뿐이다. 실제로 들어오는 건
+//   POST /api/join 이고, 그쪽이 토큰을 다시 해시해 다시 본다 — 화면을 거치지 않고
+//   API 를 직접 부르는 길이 늘 있기 때문이다(permissions.ts 의 "같은 규칙" 원칙).
+//   순서를 똑같이 맞춰 둔 이유: 화면은 들어올 수 있다고 했는데 서버가 다른 이유로
+//   막으면 받은 사람이 영문을 모른다.
 //
 // 🔒 서버 컴포넌트다. 토큰은 **서버에서만** 해시·조회되고 브라우저로 내려가는 건
 //    판정 결과(제목·권한·거절 이유)뿐이다. 토큰 원문을 클라이언트 props 로 넘기지 않는다.
@@ -21,6 +24,7 @@ import {
 import { findInviteByHash } from "@/modules/party/inviteStore";
 import { ROLE_DESCRIPTION, ROLE_LABEL } from "@/modules/party/permissions";
 import { tripTitle } from "@/modules/party/tripAccess";
+import JoinForm from "@/components/party/JoinForm";
 import AppHeader from "@/components/shell/AppHeader";
 import PageShell from "@/components/shell/PageShell";
 import type { TripRole } from "@/types";
@@ -105,20 +109,10 @@ export default async function JoinPage({
               </div>
             )}
 
-            {/* V5-c 에서 닉네임 입력칸과 실제 입장이 여기 들어온다.
-                지금 눌리지 않는 버튼을 두는 이유: 받은 사람이 "다음에 뭘 하게 되는지"를
-                알 수 있어야 하고, 오너가 링크를 테스트할 때 여기까지가 끝임을 알 수 있어야 한다. */}
-            <button
-              type="button"
-              disabled
-              title="V5-c에서 연결됩니다"
-              className="mt-5 w-full rounded-xl border border-line bg-white px-4 py-3 text-sm font-medium text-muted-soft"
-            >
-              참여하기 (다음 단계에서 연결)
-            </button>
-            <p className="mt-2 text-center text-xs text-muted-soft">
-              링크는 살아 있어요. 닉네임 입력과 입장은 다음 단계에서 붙습니다.
-            </p>
+            {/* 토큰을 **클라이언트로 내려보내는 유일한 자리**다.
+                이미 이 사람의 주소창에 들어 있는 값이라 새로 노출되는 건 없고,
+                참여 요청에 실어 보내려면 폼이 알아야 한다(서버가 다시 검증한다). */}
+            <JoinForm token={token} roleLabel={ROLE_LABEL[verdict.role ?? "editor"]} />
           </section>
         )}
 

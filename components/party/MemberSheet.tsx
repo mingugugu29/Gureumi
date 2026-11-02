@@ -1,0 +1,181 @@
+"use client";
+
+// [여행루트] 일행 목록 — 누가 같이 짜고 있는지. (V5-c)
+//
+// 화면 모양은 InviteSheet 와 같다(폰: 아래에서 올라오는 시트 / 넓은 화면: 가운데 카드).
+//   일부러 같게 둔다 — 편집기에서 올라오는 판은 둘 뿐이고, 모양이 다르면 둘 중 하나가
+//   "다른 화면"처럼 느껴져서 돌아올 길을 찾게 된다.
+//
+// 📌 **모든 권한이 볼 수 있다.** 보기 전용에게도 보여주는 이유: 같이 짜는 사람이
+//    누군지는 권한이 아니라 화면의 일부다(members 라우트 주석). 보기 전용이
+//    "이 여행에 내가 혼자 있나?" 하고 헷갈리면 안 된다.
+import { useEffect, useState } from "react";
+import type { ActorRef, Stop } from "@/types";
+import { sameActor } from "@/modules/party/identity";
+import { useMembers } from "@/modules/party/useMembers";
+import { addedByMember, votesByMember } from "@/modules/party/votes";
+import MemberRow from "./MemberRow";
+
+export interface MemberSheetProps {
+  tripId: string;
+  /**
+   * 여행 전체의 방문지 — 사람별 "몇 곳 담음 / 몇 곳 투표"를 세는 재료.
+   * 서버에 집계를 또 물어보지 않는 이유: 편집기가 이미 다 들고 있고, 목업에서는
+   * 화면의 수(방금 담은 것 포함)가 서버보다 최신이다.
+   */
+  stops: readonly Stop[];
+  /** 나간 뒤 갈 곳을 부르는 쪽이 정한다(편집기는 router 를 들고 있다). */
+  onLeave: (path: string) => void;
+  onClose: () => void;
+}
+
+export default function MemberSheet({
+  tripId,
+  stops,
+  onLeave,
+  onClose,
+}: MemberSheetProps) {
+  const { members, me, loading, busy, problem, leave } = useMembers(tripId);
+  /** 나가기를 되묻는 중인지. `confirm()` 은 쓰지 않는다 — 이유는 아래 주석. */
+  const [confirmingLeave, setConfirmingLeave] = useState(false);
+
+  // Esc 로 닫는다 (InviteSheet 와 같은 이유 — 일정으로 돌아가고 싶은 게 가장 흔하다)
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  async function handleLeave() {
+    const path = await leave();
+    if (path) onLeave(path);
+    else setConfirmingLeave(false); // 실패 사유는 problem 에 떠 있다
+  }
+
+  /**
+   * 나가기를 보여줄까. **참여 기록이 있는 일행에게만**이다.
+   *   · joined=false = 쿠키 없이 샘플을 보는 목업 주최자 → 나갈 참여가 애초에 없다
+   *   · owner = 나가면 주인 없는 여행이 남는다(서버도 403 으로 막는다)
+   */
+  const canLeave = Boolean(me?.joined) && me?.role !== "owner";
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-sm lg:items-center"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="일행"
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl bg-paper p-5 pb-safe lg:max-w-lg lg:rounded-3xl lg:pb-5"
+      >
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-bold tracking-tightish text-ink">
+              👥 일행 {members.length > 0 && `${members.length}명`}
+            </h2>
+            <p className="mt-0.5 text-xs text-muted">
+              이 여행을 같이 보고 있는 사람들이에요
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-paper-soft"
+          >
+            ✕
+          </button>
+        </header>
+
+        {loading ? (
+          <p className="mt-4 text-xs text-muted-soft">불러오는 중…</p>
+        ) : members.length === 0 ? (
+          <p className="mt-4 rounded-xl border border-dashed border-line px-3 py-6 text-center text-xs text-muted-soft">
+            아직 일행이 없어요 — 🔗 일행 초대로 링크를 보내 보세요
+          </p>
+        ) : (
+          <ul className="mt-3">
+            {members.map((member) => (
+              <MemberRow
+                key={member.id}
+                member={member}
+                isMe={sameActor(member.actor, me?.actor ?? null)}
+                voteCount={votesByMember(stops, member)}
+                addedCount={addedByMember(stops, member)}
+              />
+            ))}
+          </ul>
+        )}
+
+        {problem && (
+          <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">
+            {problem}
+          </p>
+        )}
+
+        {/* ── 나가기 ──
+            되묻는다. 단 `confirm()` 은 쓰지 않는다 — 브라우저 모달은 폰 목업 **밖**에
+            뜨고, 자동화가 거기 걸리면 그 뒤로 아무 명령도 못 받는다(§6-14, 초대 끊기와
+            같은 판단). */}
+        {canLeave && (
+          <section className="mt-5 border-t border-line pt-4">
+            {confirmingLeave ? (
+              <div className="rounded-xl bg-amber-50 px-3 py-3">
+                <p className="text-xs leading-relaxed text-amber-800">
+                  나가면 이 브라우저에서 <strong>{me?.displayName}</strong> 신원이
+                  사라져요. 담아 둔 장소와 투표는 일정에 남지만, 다시 들어오려면
+                  초대 링크가 필요하고 <strong>새 사람으로</strong> 들어옵니다.
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingLeave(false)}
+                    disabled={busy}
+                    className="flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-xs font-medium text-ink disabled:opacity-50"
+                  >
+                    그냥 있기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleLeave}
+                    disabled={busy}
+                    className="flex-1 rounded-xl bg-amber-600 px-3 py-2.5 text-xs font-semibold text-white transition hover:bg-amber-700 disabled:opacity-50"
+                  >
+                    {busy ? "나가는 중…" : "나가기"}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmingLeave(true)}
+                className="text-xs text-muted underline transition hover:text-ink"
+              >
+                이 여행에서 나가기
+              </button>
+            )}
+          </section>
+        )}
+
+        {/* 목업 주최자(쿠키 없이 샘플을 보는 경우)에게는 왜 나가기가 없는지 적어 준다 —
+            버튼을 조용히 숨기기만 하면 고장으로 오해한다(RoleBanner 와 같은 태도). */}
+        {me && !me.joined && (
+          <p className="mt-5 border-t border-line pt-4 text-xs leading-relaxed text-muted-soft">
+            지금은 <strong className="text-muted">주최자</strong>로 보고 있어요.
+            초대 링크를 눌러 참여하면 이 자리에 일행으로 들어오고, 나가기도 생깁니다.
+          </p>
+        )}
+
+        <p className="mt-3 text-xs text-muted-soft">
+          ⚠️ 지금은 목업이라 서버를 다시 켜면 참여 기록이 처음 상태로 돌아가요. (V4에서 저장 연결)
+        </p>
+      </div>
+    </div>
+  );
+}

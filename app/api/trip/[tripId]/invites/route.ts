@@ -40,8 +40,12 @@ const issueSchema = z.object({
  * 404 와 403 을 구분하는 이유: 모르는 여행에 404 를 주면 "그 여행이 있는지"를
  *   알려 주지 않는다. 내 여행인데 권한이 모자란 경우만 403 으로 이유를 말한다.
  */
-function requireInviteManager(tripId: string): NextResponse | null {
-  const role = resolveTripRole(tripId);
+async function requireInviteManager(
+  tripId: string,
+): Promise<NextResponse | null> {
+  // V5-c 부터 이 판정이 **게스트 쿠키를 본다**(tripAccess 주석). 보기 전용·편집 권한으로
+  //   참여한 사람은 여기서 403 으로 막힌다 — 일행이 또 다른 일행을 부를 수 없다.
+  const role = await resolveTripRole(tripId);
   if (!role) {
     return NextResponse.json({ error: "여행을 찾을 수 없어요" }, { status: 404 });
   }
@@ -59,7 +63,7 @@ export async function GET(
   { params }: { params: Promise<{ tripId: string }> },
 ) {
   const { tripId } = await params;
-  const blocked = requireInviteManager(tripId);
+  const blocked = await requireInviteManager(tripId);
   if (blocked) return blocked;
 
   return NextResponse.json({ invites: listInvites(tripId) });
@@ -70,7 +74,7 @@ export async function POST(
   { params }: { params: Promise<{ tripId: string }> },
 ) {
   const { tripId } = await params;
-  const blocked = requireInviteManager(tripId);
+  const blocked = await requireInviteManager(tripId);
   if (blocked) return blocked;
 
   const limited = rateLimit(`invite:${clientIp(req)}`, ISSUE_LIMIT);

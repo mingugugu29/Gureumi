@@ -55,7 +55,6 @@ export function makeStop(
     moodScore: overrides.moodScore ?? null,
     note: overrides.note ?? null,
     addedBy: overrides.addedBy ?? { kind: "guest", id: "g1" },
-    voteCount: overrides.voteCount ?? 0,
-    votedByMe: overrides.votedByMe ?? false,
+    voters: overrides.voters ?? [],
   };
 }

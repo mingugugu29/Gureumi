@@ -1,0 +1,47 @@
+// [여행루트] 이 여행에서 나가기. (V5-c)
+//
+// 경로가 `/members/me` 인 이유: 지울 대상을 **주소로 받지 않는다.** `/members/[id]` 로
+//   두면 남의 멤버 id 를 넣어 내보낼 수 있는 모양이 되고, 그걸 막는 검사를 또 적어야 한다.
+//   "나"는 쿠키가 정하므로 주소에 적을 게 없다. (남을 내보내는 기능은 V6 의 member:manage)
+//
+// 왜 V5-c 에 들어왔나 — 없으면 **되돌릴 수 없는 상태**가 생긴다
+//   오너가 자기 여행의 보기 전용 링크를 눌러 확인해 보면, 그 브라우저는 그 뒤로 계속
+//   보기 전용이다. 쿠키를 지우는 길이 앱 안에 없으면 개발자도구를 열어야 한다 —
+//   "기능은 앱 화면 안에 있어야 한다"(체크포인트 §5)에 걸린다.
+import { NextResponse } from "next/server";
+import { findMember, removeMember } from "@/modules/party/memberStore";
+import { resolveTripViewer } from "@/modules/party/tripAccess";
+import { clearGuestCookie } from "@/modules/party/guestSession";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export async function DELETE(
+  _req: Request,
+  { params }: { params: Promise<{ tripId: string }> },
+) {
+  const { tripId } = await params;
+  const viewer = await resolveTripViewer(tripId);
+  if (!viewer) {
+    return NextResponse.json({ error: "여행을 찾을 수 없어요" }, { status: 404 });
+  }
+
+  // 주최자는 나갈 수 없다 — 주인 없는 여행이 남는다. 403 으로 **이유를 말해 준다**
+  //   (저장소도 같은 걸 막지만, 저장소는 null 만 돌려줘서 이유를 전할 수 없다).
+  if (viewer.role === "owner") {
+    return NextResponse.json(
+      { error: "주최자는 여행에서 나갈 수 없어요. 여행을 삭제해야 해요" },
+      { status: 403 },
+    );
+  }
+
+  // 일행 기록이 없는데도 쿠키가 남아 있는 경우(저장소 초기화·다른 여행의 쿠키)에는
+  //   지울 행이 없다. 그래도 **쿠키는 비워 준다** — 사람이 하려던 일은 "이 신원에서
+  //   벗어나기"이고, 404 를 주면 영문 모른 채 같은 상태에 갇힌다.
+  const existed = Boolean(findMember(tripId, viewer.actor));
+  if (existed) removeMember(tripId, viewer.actor);
+
+  return clearGuestCookie(
+    NextResponse.json({ left: existed, path: "/" }),
+  );
+}

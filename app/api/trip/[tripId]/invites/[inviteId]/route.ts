@@ -22,7 +22,7 @@ export async function DELETE(
 ) {
   const { tripId, inviteId } = await params;
 
-  const role = resolveTripRole(tripId);
+  const role = await resolveTripRole(tripId);
   if (!role) {
     return NextResponse.json({ error: "여행을 찾을 수 없어요" }, { status: 404 });
   }

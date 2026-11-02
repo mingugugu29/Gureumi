@@ -100,8 +100,7 @@ describe("stopFromSearch", () => {
 
   it("투표는 0에서 시작하고 내 표도 없다", () => {
     const stop = stopFromSearch({ ...base, selection: sel() });
-    expect(stop.voteCount).toBe(0);
-    expect(stop.votedByMe).toBe(false);
+    expect(stop.voters).toEqual([]);
   });
 
   it("좌표·이름·타입을 그대로 옮긴다", () => {

@@ -166,10 +166,15 @@ export interface Stop {
   note: string | null;
   /** 담은 사람. 계정 삭제 시 null이 될 수 있다. */
   addedBy: ActorRef | null;
-  /** 이 방문지에 모인 👍 수. */
-  voteCount: number;
-  /** 지금 보고 있는 사람이 이미 투표했는지. */
-  votedByMe: boolean;
+  /**
+   * 👍 를 누른 사람들의 voter_key(`u:<id>` / `g:<id>`).
+   * DB 의 stop_votes 한 묶음과 같다 — select voter_key from stop_votes where stop_id = $1.
+   *
+   * 수(count)와 "내가 눌렀나"를 같이 들지 않는다. 세 값을 나란히 두면
+   *   언젠가 한쪽만 갱신되어 "4명이라는데 이름은 세 개"가 된다.
+   *   둘 다 modules/party/votes.ts 에서 계산한다.
+   */
+  voters: string[];
 }
 
 /** 여행의 하루. Day 1개 = v1의 Course 1개. */

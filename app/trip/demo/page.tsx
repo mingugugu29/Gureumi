@@ -7,10 +7,18 @@
 // V5-a: `?as=owner|editor|viewer` 로 **권한별 화면을 미리 볼 수 있다**.
 //   ⚠️ 목업 전용 장치다. 실제 여행에서는 권한을 서버가 정한다 — 주소창으로 바꿀 수 있으면
 //      그건 권한이 아니라 장식이다. 그래서 이 파라미터는 이 파일 밖으로 나가지 않는다.
+//
+// V5-c: 쿠키가 있으면 **진짜 신원**(초대 링크로 참여한 사람)으로 그린다.
+//   우선순위는 `?as=` → 쿠키 → 목업 주최자다. 미리보기가 쿠키보다 센 이유:
+//   주소에 손으로 적은 값이 가장 명시적이고, 보기 전용으로 참여한 브라우저에서
+//   다른 권한 화면을 확인할 길이 남아 있어야 한다(그게 이 장치의 목적이다).
+//   신원(누가 담았나·누가 투표했나)은 미리보기로 바뀌지 않는다 — 권한만 갈아끼운다.
 import RouteEditor from "@/components/trip/RouteEditor";
 import { queryToDraft } from "@/modules/trip/draft";
 import { mockTrip, tripFromDraft } from "@/modules/trip/mock";
 import { isTripRole } from "@/modules/party/permissions";
+import { listMembers } from "@/modules/party/memberStore";
+import { resolveTripViewer } from "@/modules/party/tripAccess";
 import type { TripRole } from "@/types";
 
 export const metadata = {
@@ -39,16 +47,26 @@ export default async function TripDemoPage({
 }) {
   const params = await searchParams;
   const draft = queryToDraft(params);
+  const trip = draft ? tripFromDraft(draft) : mockTrip();
 
-  // 모르는 값이 오면 조용히 주최자로 — 목업이라 막을 이유가 없다
-  const role: TripRole = isTripRole(params.as) ? params.as : "owner";
+  // 쿠키로 판정한 진짜 신원. 샘플 여행은 늘 "아는 여행"이라 null 이 오지 않는다.
+  const viewer = await resolveTripViewer(trip.id);
+
+  // 미리보기가 있으면 권한만 갈아끼운다. 모르는 값이 오면 조용히 무시한다.
+  const role: TripRole = isTripRole(params.as)
+    ? params.as
+    : (viewer?.role ?? "owner");
 
   return (
     <RouteEditor
-      initialTrip={draft ? tripFromDraft(draft) : mockTrip()}
+      initialTrip={trip}
       baseLabel={draft?.placeName || undefined}
       role={role}
-      displayName={role === "owner" ? undefined : "초대받은 일행"}
+      // 참여한 사람은 자기 닉네임으로 보인다. 아직 참여 전(목업 주최자)이면 이름을
+      //   띠에 적지 않는다 — "지민"이라고 적어 두면 오너가 자기 이름으로 착각한다.
+      displayName={viewer?.joined ? viewer.displayName : undefined}
+      me={viewer?.actor ?? null}
+      members={listMembers(trip.id)}
       rolePreview={{ path: "/trip/demo", query: queryWithoutRole(params) }}
     />
   );

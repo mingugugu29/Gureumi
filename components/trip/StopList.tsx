@@ -6,11 +6,12 @@
 //   모바일 터치에서는 HTML5 DnD가 동작하지 않으므로 ▲▼ 버튼을 함께 둔다.
 //   이 버튼은 접근성(키보드 사용자)에도 필요하므로 모바일 대응만을 위한 군더더기가 아니다.
 import { useState } from "react";
-import type { LatLng, Stop, TripRole } from "@/types";
+import type { ActorRef, LatLng, Stop, TripMember, TripRole } from "@/types";
 import { routeLegs } from "@/modules/trip/route";
 import { sortStops } from "@/modules/trip/reorder";
 import { dayColor } from "@/modules/map/tripMarkers";
 import { can, denialReason } from "@/modules/party/permissions";
+import { hasVoted, stopVoterText, voteCount } from "@/modules/party/votes";
 
 export interface StopListProps {
   base: LatLng;
@@ -19,6 +20,13 @@ export interface StopListProps {
   dayIndex: number;
   /** 보는 사람의 권한. 버튼 노출·활성 여부가 여기서 갈린다. */
   role: TripRole;
+  /**
+   * 내 신원. 투표 버튼이 눌린 상태인지 판정하는 유일한 근거다. (V5-c)
+   * null = 아직 참여 전 — 그 상태에서는 어떤 표도 내 것이 아니다.
+   */
+  me: ActorRef | null;
+  /** 일행 — 투표자 이름을 붙이는 재료. 아직 못 불러왔으면 빈 배열. (V5-c) */
+  members: readonly TripMember[];
   /** 목록 맨 위에 숙소 줄을 보여줄지. 전체 보기에서는 Day마다 반복하지 않는다. */
   showBase?: boolean;
   /** 숙소 표시 이름(없으면 "숙소"). */
@@ -44,6 +52,8 @@ export default function StopList({
   stops,
   dayIndex,
   role,
+  me,
+  members,
   showBase = true,
   baseLabel,
   highlightedStopId,
@@ -114,6 +124,9 @@ export default function StopList({
         const leg = legs[idx];
         const isDragging = stop.id === draggingId;
         const isHighlighted = stop.id === highlightedStopId;
+        // 투표는 사람 목록에서 계산한다 — 숫자·내투표여부를 따로 들지 않는다(votes.ts)
+        const iVoted = hasVoted(stop.voters, me);
+        const voterText = stopVoterText(stop, members, me);
 
         return (
           <li key={stop.id}>
@@ -184,6 +197,16 @@ export default function StopList({
                     💬 {stop.note}
                   </p>
                 )}
+                {/* 누가 눌렀는지. (V5-c)
+                    숫자 옆이 아니라 **이름 아래**에 두는 이유: 투표 버튼은 폰에서 오른쪽
+                    끝에 붙어 있어 이름을 넣으면 카드가 가로로 터진다. 여기에 두면
+                    긴 이름도 truncate 로 한 줄에 들어간다.
+                    아무도 안 눌렀으면 줄 자체가 없다 — "0명"은 적을 가치가 없다. */}
+                {voterText && (
+                  <p className="mt-1 truncate text-xs text-brand-700">
+                    👍 {voterText}
+                  </p>
+                )}
               </div>
 
               {/* 투표 — 보기 전용이면 숫자는 그대로 보여주되 누를 수 없다.
@@ -193,20 +216,24 @@ export default function StopList({
                 onClick={() => onVote(stop.id)}
                 disabled={!canVote}
                 title={voteWhyNot ?? undefined}
-                aria-pressed={stop.votedByMe}
-                aria-label={`${stop.place.name ?? "이 장소"} 좋아요`}
+                aria-pressed={iVoted}
+                // 투표자 이름을 읽어 주는 이유: 화면에서는 아래 줄에 적히지만,
+                //   스크린리더는 버튼만 읽고 지나갈 수 있다.
+                aria-label={`${stop.place.name ?? "이 장소"} 좋아요${
+                  voterText ? ` — ${voterText}` : ""
+                }`}
                 className={[
                   "flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium transition sm:px-2.5 sm:py-1",
-                  stop.votedByMe
+                  iVoted
                     ? "bg-brand-600 text-white"
                     : "bg-paper-soft text-muted",
                   canVote
                     ? "hover:bg-brand-50 hover:text-brand-700"
                     : "cursor-not-allowed opacity-60",
-                  stop.votedByMe && !canVote ? "opacity-80" : "",
+                  iVoted && !canVote ? "opacity-80" : "",
                 ].join(" ")}
               >
-                👍 {stop.voteCount}
+                👍 {voteCount(stop.voters)}
               </button>
 
               {/* 순서 이동(모바일·키보드용) — 권한 없으면 아예 자리를 비운다 */}

@@ -146,7 +146,9 @@ export function stopFromSearch({
     moodScore: null,
     note: null,
     addedBy,
-    voteCount: 0,
-    votedByMe: false,
+    // 방금 담은 곳이라 아무도 안 눌렀다. 담은 사람이 자동으로 한 표가 되지는 않는다 —
+    //   담는 것과 좋아하는 것은 다른 행동이고, 둘을 묶으면 "내가 담았으니 내가 찬성"이
+    //   되어 투표 수가 일정의 합의를 못 나타낸다.
+    voters: [],
   };
 }

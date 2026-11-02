@@ -1,0 +1,46 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.js
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# env (절대 커밋 금지 — Google/Supabase 키 보관)
+.env
+.env.local
+.env*.local
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+
+# testing
+/coverage
+
+# 앱 설정화면에서 입력한 API 키 (절대 커밋 금지 — GitHub 업로드 대비)
+.runtime-keys.json
+
+# 개발 중 로그 — dev 서버를 파이프하면 멈춰서 파일로 받는다(체크포인트 §6-3)
+dev.log
+build.log
+
+# OMC 운영 상태(세션·HUD 등) — 커밋할 내용이 아니다. 프로젝트 스킬만 예외.
+/.omc/
+!/.omc/skills/

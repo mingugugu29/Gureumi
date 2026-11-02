@@ -1,0 +1,173 @@
+/* Pretendard (한국어 본문 가독성) — @import는 @tailwind 지시문보다 먼저 와야 한다. */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* 꿈결 팔레트(2026-11-02). 하늘 그림은 <DreamSky /> 가 그리고,
+     여기 배경색은 **그 뒤에 깔리는 바닥**이다 — 로딩 순간 흰 화면이 번쩍이지 않게. */
+  --background: #efe7f3;
+  --foreground: #4a3c63;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    color: var(--foreground);
+    background: var(--background);
+    font-feature-settings: "ss06" 1; /* Pretendard 자간 보정 */
+    letter-spacing: -0.011em;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* 미니멀 포커스 링(브랜드 인디고) */
+  :focus-visible {
+    outline: 2px solid #a86be8; /* colors.brand.500 */
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /*
+   * 가로 스크롤 영역에서 스크롤바만 감춘다(스크롤은 그대로 된다).
+   *
+   * 왜 필요한가: Day 탭은 폰에서 가로로 넘친다. 데스크톱 브라우저는 여기에
+   *   회색 스크롤바를 그려서 탭 바로 아래 줄이 하나 더 생긴 것처럼 보인다.
+   *   폰에는 원래 안 보이는 것이라, 감춰야 양쪽이 같은 모양이 된다.
+   *
+   * ⚠️ 감추면 "더 있다"는 신호가 사라진다 — 그래서 호출부에서 화면 가장자리까지
+   *    흘려보내(-mx-4 px-4) 잘린 탭이 보이게 하는 것과 **짝으로** 쓴다.
+   */
+  .no-scrollbar {
+    -ms-overflow-style: none; /* 구형 Edge */
+    scrollbar-width: none; /* Firefox */
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none; /* Chrome · Safari */
+  }
+
+  /*
+   * 노치/제스처 바가 있는 폰에서 화면 맨 아래 여백.
+   * 안드로이드·구형 기기는 env()가 0이라 그냥 0이 된다(해가 없다).
+   */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@layer utilities {
+  /*
+   * 노치 위쪽 여백 — 상단 고정 헤더가 상태바 아래로 깔리지 않게 한다.
+   * `.pb-safe` 의 짝. 노치 없는 기기는 env()가 0이라 그냥 0이 된다.
+   */
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  /*
+   * 폰에서 카드 아래에 붙어 따라오는 버튼 바. (V5-모바일 흐름)
+   *
+   * 왜 한 클래스에 미디어쿼리까지 넣었나: `pb-safe lg:pb-0` 처럼 섞어 쓰면 같은
+   *   padding-bottom 을 두 유틸리티가 다투고, 어느 쪽이 이기는지는 Tailwind 가
+   *   클래스를 출력한 **순서**에 달린다. 그건 고장 나기를 기다리는 코드다.
+   *
+   * `fixed` 가 아니라 `sticky` 인 이유: 카드 안에 머물러야 떠 있는 🔑 버튼과
+   *   층이 겹치지 않고, 카드 끝까지 스크롤하면 바도 자연히 자리를 비킨다.
+   */
+  .cta-bar {
+    position: sticky;
+    bottom: 0;
+    margin: 1.25rem -1.25rem 0;
+    border-top: 1px solid #e2d9f0; /* colors.line */
+    background: rgb(250 246 253 / 0.92);
+    backdrop-filter: blur(8px);
+    padding: 0.875rem 1.25rem calc(0.875rem + env(safe-area-inset-bottom));
+  }
+
+  /* 데스크톱에서는 평범한 버튼으로 되돌린다 — 넓은 화면에서 바는 과하다. */
+  @media (min-width: 1024px) {
+    .cta-bar {
+      position: static;
+      margin: 1.25rem 0 0;
+      border-top: 0;
+      background: transparent;
+      backdrop-filter: none;
+      padding: 0;
+    }
+  }
+}
+
+/*
+ * ─────────────────────────────────────────────────────────────
+ * 화면 전환 (V5-모바일 흐름)
+ *
+ * 폰에서 표지 → 편집기로 넘어갈 때 화면이 그냥 바뀌면 "다른 앱으로 튕겼나" 싶다.
+ * 들어온 방향으로 미끄러져 들어오면 같은 앱 안에서 한 칸 이동한 것으로 읽힌다.
+ *
+ * 방향은 `modules/shell/navDirection.ts` 가 알려준다. 모르면 `.page-shell`(제자리 페이드).
+ *
+ * ⚠️ transform 이 걸린 동안 이 요소는 position:fixed 자손의 기준이 된다.
+ *    그래서 전체화면 배경(WeatherScene)은 이 래퍼 **밖**에 둬야 한다.
+ *    애니메이션이 끝나면 transform 이 none 이라 기준이 사라진다.
+ * ─────────────────────────────────────────────────────────────
+ */
+@keyframes page-in-fade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes page-in-forward {
+  from {
+    opacity: 0;
+    transform: translate3d(16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes page-in-back {
+  from {
+    opacity: 0;
+    transform: translate3d(-16px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 기본값은 JS 없이도 동작한다 — 방향을 알면 아래 두 개로 바뀐다. */
+.page-shell {
+  animation: page-in-fade 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-shell-forward {
+  animation: page-in-forward 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.page-shell-back {
+  animation: page-in-back 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 움직임을 줄이도록 설정한 사람에게는 전환을 걸지 않는다(멀미·주의 분산). */
+@media (prefers-reduced-motion: reduce) {
+  .page-shell,
+  .page-shell-forward,
+  .page-shell-back {
+    animation: none;
+  }
+}

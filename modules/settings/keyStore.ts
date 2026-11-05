@@ -116,3 +116,15 @@ export function placesApiKey(): string {
   if (!key) throw new Error("GOOGLE_PLACES_API_KEY 가 설정되지 않았습니다.");
   return key;
 }
+
+/**
+ * Routes(경로·이동시간) 서버 키. 전용 키가 없으면 **장소 서버 키로 떨어진다** —
+ * 기획서 §8-3 은 서버 키 하나(Places/Routes/Geocoding)를 전제하므로, 그 키에
+ * Routes API 를 함께 허용해 둔 오너는 키를 두 번 넣을 이유가 없다.
+ *
+ * `placesApiKey()` 와 달리 **throw 하지 않는다.** 이동시간은 키가 없어도 추정치로
+ * 나오는 기능이라, 키 없음은 오류가 아니라 "덮어쓸 값이 없음"이다(날씨와 같은 취급).
+ */
+export function routesApiKey(): string | null {
+  return resolveKey("GOOGLE_ROUTES_API_KEY") ?? resolveKey("GOOGLE_PLACES_API_KEY");
+}

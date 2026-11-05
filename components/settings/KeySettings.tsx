@@ -270,7 +270,7 @@ export default function KeySettings({
             )}
             {!stillMissingRequired.length &&
               !stillMissingRecommended.length && (
-                <p className="font-medium text-emerald-700">
+                <p className="font-medium text-emerald-700 dark:text-emerald-300">
                   ✅ 전부 채워졌습니다. 아래 버튼으로 앱에 들어가세요.
                 </p>
               )}
@@ -294,18 +294,18 @@ export default function KeySettings({
         </p>
         <p className="mt-1">
           입력한 값은 서버의{" "}
-          <code className="rounded bg-white px-1 py-0.5">
+          <code className="rounded bg-surface px-1 py-0.5">
             .runtime-keys.json
           </code>{" "}
           에 저장되며, 이 파일은{" "}
-          <code className="rounded bg-white px-1 py-0.5">.gitignore</code> 에
+          <code className="rounded bg-surface px-1 py-0.5">.gitignore</code> 에
           등록돼 있어 GitHub에 올라가지 않습니다. 비밀키는 화면에도 가려진
           형태로만 표시됩니다.
         </p>
       </div>
 
       {loadError && (
-        <p className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <p className="mb-6 rounded-xl border border-red-200 dark:border-red-400/30 bg-red-50 px-4 py-3 text-sm text-red-700 dark:text-red-300">
           {loadError}
         </p>
       )}
@@ -319,7 +319,7 @@ export default function KeySettings({
           return (
             <li
               key={spec.id}
-              className="rounded-2xl border border-line bg-white p-5 shadow-soft"
+              className="rounded-2xl border border-line bg-surface p-5 shadow-soft"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="text-base font-semibold text-ink">
@@ -360,7 +360,7 @@ export default function KeySettings({
                   }
                   autoComplete="off"
                   spellCheck={false}
-                  className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 py-2 font-mono text-sm text-ink outline-none transition focus:border-brand-400 focus:bg-white"
+                  className="min-w-0 flex-1 rounded-xl border border-line bg-paper px-3 py-2 font-mono text-sm text-ink outline-none transition focus:border-brand-400 focus:bg-surface"
                 />
                 {/* 관문에서는 하단의 "저장하고 앱 시작하기" 하나로 모은다
                     — 저장 버튼이 두 종류면 어느 걸 눌러야 넘어가는지 헷갈린다. */}
@@ -369,7 +369,7 @@ export default function KeySettings({
                     type="button"
                     onClick={() => void save(spec.id)}
                     disabled={isBusy || draft.trim().length === 0}
-                    className="rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white transition disabled:cursor-not-allowed disabled:bg-muted-soft"
+                    className="rounded-xl bg-ink px-4 py-2 text-sm font-medium text-paper transition disabled:cursor-not-allowed disabled:bg-muted-soft"
                   >
                     저장
                   </button>
@@ -379,7 +379,7 @@ export default function KeySettings({
                     type="button"
                     onClick={() => void test(spec.id)}
                     disabled={isBusy}
-                    className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium text-ink-soft transition hover:border-brand-300 disabled:cursor-not-allowed disabled:text-muted-soft"
+                    className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-medium text-ink-soft transition hover:border-brand-300 disabled:cursor-not-allowed disabled:text-muted-soft"
                   >
                     {isBusy ? "확인 중…" : "연결 테스트"}
                   </button>
@@ -419,8 +419,8 @@ export default function KeySettings({
                   className={[
                     "mt-3 rounded-xl px-4 py-3 text-xs leading-relaxed",
                     result.ok
-                      ? "bg-emerald-50 text-emerald-800"
-                      : "bg-amber-50 text-amber-900",
+                      ? "bg-emerald-50 dark:bg-emerald-400/15 text-emerald-800 dark:text-emerald-300"
+                      : "bg-amber-50 dark:bg-amber-400/15 text-amber-900 dark:text-amber-300",
                   ].join(" ")}
                 >
                   <span className="font-medium">
@@ -450,7 +450,7 @@ export default function KeySettings({
       </p>
 
       {bulkMessage && (
-        <p className="mt-6 rounded-xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900">
+        <p className="mt-6 rounded-xl bg-amber-50 dark:bg-amber-400/15 px-4 py-3 text-sm leading-relaxed text-amber-900 dark:text-amber-300">
           ⚠️ {bulkMessage}
         </p>
       )}
@@ -470,7 +470,7 @@ export default function KeySettings({
               type="button"
               onClick={skipSetup}
               disabled={bulkBusy}
-              className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium text-muted transition hover:border-muted-soft disabled:cursor-not-allowed"
+              className="rounded-xl border border-line bg-surface px-4 py-2 text-sm font-medium text-muted transition hover:border-muted-soft disabled:cursor-not-allowed"
             >
               {setupMode ? "지금은 건너뛰기" : "저장 안 하고 닫기"}
             </button>

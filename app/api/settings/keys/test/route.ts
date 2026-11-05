@@ -9,6 +9,11 @@ import { fetchWithTimeout } from "@/lib/httpTimeout";
 import { resolveKey } from "@/modules/settings/keyStore";
 import { isSettingsEnabled } from "@/modules/settings/keyStore";
 import { latestBase } from "@/modules/weather/kma";
+import {
+  buildComputeRoutesBody,
+  COMPUTE_ROUTES_URL,
+  ROUTES_FIELD_MASK,
+} from "@/modules/trip/routesApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,7 +25,11 @@ const KMA_PING = "https://apihub.kma.go.kr/api/typ01/url/gts_syn1.php";
 const PLACES_SEARCH = "https://places.googleapis.com/v1/places:searchText";
 
 const bodySchema = z.object({
-  id: z.enum(["GOOGLE_PLACES_API_KEY", "KMA_AUTH_KEY"]),
+  id: z.enum([
+    "GOOGLE_PLACES_API_KEY",
+    "GOOGLE_ROUTES_API_KEY",
+    "KMA_AUTH_KEY",
+  ]),
   /** 저장 전에 입력칸의 값을 바로 시험할 때 쓴다. 없으면 저장된 값으로 시험. */
   value: z.string().max(500).optional(),
 });
@@ -168,6 +177,67 @@ async function testPlaces(key: string): Promise<TestResult> {
   };
 }
 
+/**
+ * 경로 키 확인 — 서울시청에서 광화문까지 도보 경로를 한 번 물어본다. (V6-a)
+ * 실제 호출과 **같은 FieldMask** 를 쓴다. 등급이 다른 필드로 시험하면
+ * "테스트는 되는데 앱에서는 거부"가 생긴다.
+ */
+async function testRoutes(key: string): Promise<TestResult> {
+  const body = buildComputeRoutesBody(
+    [
+      { lat: 37.5663, lng: 126.9779 }, // 서울시청
+      { lat: 37.5759, lng: 126.9769 }, // 광화문
+    ],
+    "walk",
+  );
+  if (!body) return { ok: false, message: "요청을 만들 수 없습니다(내부 오류)." };
+
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(
+      fetch,
+      COMPUTE_ROUTES_URL,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Goog-Api-Key": key,
+          "X-Goog-FieldMask": ROUTES_FIELD_MASK,
+        },
+        body: JSON.stringify(body),
+      },
+      10_000,
+      "Routes computeRoutes",
+    );
+  } catch (err) {
+    return { ok: false, message: `호출 실패: ${(err as Error).message}` };
+  }
+
+  if (res.ok) {
+    return { ok: true, message: "정상 — 실제 경로를 받아왔습니다." };
+  }
+
+  const text = await res.text();
+  if (res.status === 403 && text.includes("referer")) {
+    return {
+      ok: false,
+      message: "리퍼러 제한이 걸린 키입니다. 서버 호출에서는 거부됩니다.",
+      hint: "애플리케이션 제한이 '없음'(또는 IP)인 서버용 키를 쓰세요.",
+    };
+  }
+  if (res.status === 403) {
+    return {
+      ok: false,
+      message: "거부됨 — 이 키에 Routes API 가 켜져 있지 않을 수 있습니다.",
+      hint: "Google Cloud 콘솔 → API 및 서비스 → 'Routes API' 사용 설정 + 키의 API 제한에 추가",
+    };
+  }
+  return {
+    ok: false,
+    message: `Routes 응답 오류 (HTTP ${res.status}) ${text.slice(0, 160)}`,
+  };
+}
+
 export async function POST(req: Request) {
   if (!isSettingsEnabled()) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
@@ -194,6 +264,11 @@ export async function POST(req: Request) {
     } satisfies TestResult);
   }
 
-  const result = id === "KMA_AUTH_KEY" ? await testKma(key) : await testPlaces(key);
+  const result =
+    id === "KMA_AUTH_KEY"
+      ? await testKma(key)
+      : id === "GOOGLE_ROUTES_API_KEY"
+        ? await testRoutes(key)
+        : await testPlaces(key);
   return NextResponse.json(result);
 }

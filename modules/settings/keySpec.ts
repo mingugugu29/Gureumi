@@ -8,6 +8,7 @@ export type KeyId =
   | "GOOGLE_MAPS_BROWSER_KEY"
   | "GOOGLE_MAPS_MAP_ID"
   | "GOOGLE_PLACES_API_KEY"
+  | "GOOGLE_ROUTES_API_KEY"
   | "KMA_AUTH_KEY";
 
 export interface KeySpec {
@@ -63,6 +64,20 @@ export const KEY_SPECS: readonly KeySpec[] = [
     howTo:
       "위 브라우저 키와 **별개의 키**를 하나 더 만드세요. " +
       "Places API (New)만 허용하고, 애플리케이션 제한은 '없음' 또는 IP 제한으로 둡니다. " +
+      "(리퍼러 제한 키는 서버 호출에서 거부됩니다)",
+    placeholder: "AIzaSy...",
+  },
+  {
+    id: "GOOGLE_ROUTES_API_KEY",
+    label: "Google 경로 — 서버 키 (선택)",
+    purpose:
+      "없어도 이동시간은 나옵니다(직선거리 추정). 넣으면 실제 도보·차 경로로 바뀝니다.",
+    envName: "GOOGLE_ROUTES_API_KEY",
+    secret: true,
+    testable: true,
+    howTo:
+      "비워 두면 위 '장소 — 서버 키' 로 시도합니다 — 그 키에 Routes API 를 함께 허용했다면 " +
+      "여기는 비워 두면 됩니다. 키를 나누고 싶을 때만 Routes API 전용 키를 만들어 넣으세요. " +
       "(리퍼러 제한 키는 서버 호출에서 거부됩니다)",
     placeholder: "AIzaSy...",
   },

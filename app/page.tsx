@@ -1,92 +1,91 @@
-// 홈 — 앱을 열면 보이는 첫 화면. **여행 루트 플래너가 주인공이다.**
+// 표지 — 앱을 열면 보이는 **한 화면짜리 첫인상**. (2026-11-04 오너 지시)
 //
-// 2026-11-02 오너 지시("뒤집어")로 v1 데이트 코스 홈과 자리를 바꿨다.
-//   그 전까지 `/` 는 v1 화면이었고, v2 입구는 그 위에 얹은 카드 하나였다.
-//   v2 가 주력인데 첫 화면이 v1 이면, 앱을 처음 여는 사람에게는 **다른 앱**으로 보인다.
-//   v1 은 아직 쓸 수 있는 기능이라 지우지 않고 `/date-course` 로 옮겼다
-//   (V4 때는 그 폴더만 지우면 된다 — 체크포인트 §4).
+// 그전에는 여기가 평범한 홈이었다: 제목 + 포털 버튼 + 샘플 링크 + v1 입구가
+//   위에서 아래로 쌓여 있었다. 기능은 다 있었지만 **앱 이름이 어디에도 없었고**,
+//   첫 화면이 목록처럼 생겨서 "이게 무슨 앱인지"를 말해 주는 자리가 없었다.
 //
-// 그리고 같은 날 받은 **디자인 레퍼런스**(드림코어 3D 일러스트)를 여기 입혔다.
-//   배경(DreamSky)은 같은 날 **레이아웃으로 올려 전 화면에 깔았다**. 여기 남은 건 포털 입구다.
-//   그림 자체는 쓰지 않았다 — 색·빛·형태만 CSS 로 옮겼다.
+// 그래서 표지가 하는 일은 셋뿐이다 — 이 셋 말고는 아무것도 더하지 않는다.
+//   ① 누구인지 (구르미 + 이름)
+//   ② 뭘 하는 앱인지 (한 줄)
+//   ③ 어디로 가는지 (시작 버튼 하나 + 샘플 먼저 보기)
 //
-// 서버 컴포넌트다. 여기서 할 일은 **길을 보여주는 것**뿐이라 상태가 없다.
-//   v1 홈은 상태가 잔뜩인 "use client" 화면이었는데, 그게 첫 화면일 이유가 없었다.
+// 📏 **한 화면에 들어가야 한다.** 표지가 스크롤되면 그건 표지가 아니라 그냥 페이지다.
+//   그래서 캐릭터 크기를 `vmin` 으로 재고(CoverGurumi), 세로 간격도 화면 높이에 따라
+//   줄어드는 값을 쓴다. 낮은 폰에서 버튼이 접히지 않는 것까지가 이 화면의 요건이다.
+//
+// 서버 컴포넌트다. 표지가 하는 일은 **길을 보여주는 것**뿐이라 상태가 없다.
+//   움직이는 건 캐릭터 하나뿐이고 그것만 클라이언트다(CoverGurumi).
+//
+// 🎨 글자색은 `text-ink` / `text-muted` 다 — `text-dream-ink` 가 **아니다.**
+//   둘은 라이트 모드에서 **값이 같지만**(둘 다 #4A3C63), `dream-*` 은 팔레트 원본이라
+//   고정 hex 이고 `ink`/`muted` 는 테마를 따라 도는 CSS 변수다. 표지 글자는 하늘
+//   배경 위에 바로 얹히므로, 고정 hex 를 쓰면 **다크 모드에서 글자가 배경에 묻힌다**
+//   (2026-11-04 표지를 만들고 처음 띄웠을 때 실제로 그랬다 — 어두운 보라 위 어두운 보라).
+//   ⚠️ 반대로 `HomeEntry` 안쪽은 **고정된 밝은 카드 위**라 거기는 `dream-ink` 가 맞다.
+//   기준은 "배경이 테마를 따라 도는가"다.
 import Link from "next/link";
+import CoverGurumi from "@/components/home/CoverGurumi";
 import HomeEntry from "@/components/home/HomeEntry";
+import { APP_NAME, APP_TAGLINE } from "@/modules/brand";
 
-export const metadata = {
-  title: "여행 루트 플래너",
-};
+// 제목을 **일부러 적지 않는다.** 적으면 layout 의 template 이 이름을 한 번 더 붙여
+//   "구르미 — 구르미" 가 된다. 비워 두면 `default` 인 앱 이름만 뜬다(brand.ts 주석).
 
-export default function HomePage() {
+export default function CoverPage() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-md flex-col px-5 pb-20 pt-14 lg:max-w-lg lg:pt-24">
-      <header>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/60 px-3 py-1 text-xs font-medium text-dream-ink backdrop-blur-sm">
-          ✈️ 함께 짜는 여행 루트
-        </span>
-        {/* 레퍼런스가 검정을 한 군데도 안 썼다 — 라벤더 위의 검정은 때처럼 보인다.
-              그래서 본문색도 같은 보랏빛 계열(dream.ink)로 내린다. */}
-        <h1 className="mt-4 text-[2rem] font-bold leading-[1.25] tracking-tightish text-dream-ink lg:text-[2.4rem]">
-          여행 일정,
-          <br />
-          일행이랑 같이 짜요
+    <main className="mx-auto flex min-h-[100svh] w-full max-w-md flex-col px-6 lg:max-w-lg">
+      {/* 위아래 여백을 flex 로 나눠 가진다 — 고정 패딩으로 가운데를 맞추면
+          화면 높이가 조금만 달라져도 아래가 잘리거나 위가 휑해진다. */}
+      <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
+        <CoverGurumi />
+
+        <h1 className="mt-5 text-[2.5rem] font-bold leading-none tracking-tightish text-ink lg:text-[3rem]">
+          {APP_NAME}
         </h1>
-        <p className="mt-3 text-sm leading-relaxed text-dream-muted-ink">
-          여행지와 날짜만 정하면 Day별 일정표가 만들어져요. 링크 하나로 일행을
-          불러서 장소를 담고, 좋은 곳에 👍 를 모으면 됩니다.
+
+        {/* 이름 바로 아래가 가장 많이 읽히는 자리다. 기능 나열이 아니라
+            **무슨 장면인지**를 적는다 — "일행이랑 같이"가 이 앱의 전부다. */}
+        <p className="mt-3 text-[1.0625rem] font-medium leading-snug text-ink">
+          {APP_TAGLINE}
         </p>
-      </header>
+        <p className="mt-2 max-w-[19rem] break-keep text-sm leading-relaxed text-muted">
+          여행지와 날짜만 정하면 Day별 일정표가 열려요.
+          <br className="hidden sm:inline" /> 링크 하나로 일행을 부르면 됩니다.
+        </p>
+      </div>
 
-      {/* 입구 — 여기서부터 아래 화면들을 전부 폰 안에서 갈 수 있다. */}
-      <HomeEntry />
+      {/* 길 — 화면 아래쪽에 붙인다. 표지에서 손가락이 닿는 곳은 아래다.
 
-      {/* 아직 만든 여행이 없는 사람에게 "뭐가 만들어지는지" 보여 줄 길.
-            V4 에서 저장이 붙으면 이 자리는 **내 여행 목록**이 된다. */}
-      <section className="mt-7">
-        <h2 className="text-xs font-medium tracking-tightish text-dream-muted-ink">
-          먼저 둘러보기
-        </h2>
-        <Link
-          href="/trip/demo"
-          className="mt-2 flex items-center justify-between gap-4 rounded-2xl bg-white/55 px-5 py-4 shadow-dream backdrop-blur-sm transition hover:bg-white/75"
-        >
-          <span className="min-w-0">
-            <span className="block text-sm font-semibold text-dream-ink">
-              샘플 여행 — 전주 1박2일
-            </span>
-            <span className="mt-0.5 block text-xs text-dream-muted-ink">
-              완성된 일정표를 눌러서 만져 볼 수 있어요
-            </span>
-          </span>
-          <span aria-hidden className="shrink-0 text-dream-muted-ink">
-            →
-          </span>
-        </Link>
-      </section>
+          아래 여백을 `pb-safe pb-8` 로 쓰지 않는 이유: 둘 다 `padding-bottom` 이라
+            **서로 다툰다.** `.pb-safe` 가 이겨서 노치 없는 기기에서는 0 이 되고,
+            마지막 줄이 화면 맨 끝에 딱 붙는다(2026-11-04 실제로 그랬다).
+            globals.css 가 `.pb-safe` 옆에 적어 둔 경고와 같은 함정이라, 한 선언으로 합친다. */}
+      <div className="shrink-0 pb-[calc(2rem+env(safe-area-inset-bottom))]">
+        <HomeEntry />
 
-      {/* 길 — 레퍼런스의 체크무늬 돌길. 여기서는 "아래에 더 있다"는 신호이자
-            v1 로 넘어가는 경계다. 장식이 자리만 차지하지 않게 구분선 역할을 겸한다. */}
-      <div
-        aria-hidden
-        className="mx-auto mt-9 h-5 w-40 rounded-full bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.85)_0_14px,rgba(255,255,255,0.25)_14px_28px)] blur-[0.3px]"
-      />
+        {/* 샘플은 **버튼이 아니라 글자**다. 버튼을 둘 두면 처음 온 사람이
+            어디를 눌러야 하는지 고민하게 된다 — 표지에서 고민할 일은 없어야 한다. */}
+        <p className="mt-4 text-center">
+          <Link
+            href="/trip/demo"
+            className="text-sm font-medium text-muted underline-offset-4 transition hover:text-ink hover:underline"
+          >
+            둘러보기 — 전주 1박2일 샘플
+          </Link>
+        </p>
 
-      {/* v1 로 가는 길. 작게 두되 **숨기지는 않는다** — 아직 동작하는 기능이고,
-            주소를 직접 쳐야만 갈 수 있으면 그건 길이 없는 것이다(§5). */}
-      <section className="mt-6 text-center">
-        <h2 className="text-xs text-dream-muted-ink">
-          하루짜리 데이트 코스를 찾고 있다면
-        </h2>
-        <Link
-          href="/date-course"
-          className="mt-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-dream-ink underline-offset-4 transition hover:underline"
-        >
-          ✨ 무드로 코스 추천받기
-          <span aria-hidden>→</span>
-        </Link>
-      </section>
+        {/* v1 로 가는 길. 표지에서 제일 작지만 **숨기지는 않는다** — 아직 동작하는
+            기능이고, 주소를 직접 쳐야만 갈 수 있으면 그건 길이 없는 것이다(§5). */}
+        <p className="mt-5 text-center text-xs text-muted/80">
+          하루짜리 데이트 코스를 찾고 있다면{" "}
+          <Link
+            href="/date-course"
+            className="font-medium text-muted underline-offset-4 transition hover:text-ink hover:underline"
+          >
+            ✨ 무드로 추천받기
+          </Link>
+        </p>
+      </div>
     </main>
   );
 }

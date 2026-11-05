@@ -30,7 +30,7 @@ import PageShell from "@/components/shell/PageShell";
 import type { TripRole } from "@/types";
 
 export const metadata = {
-  title: "초대 확인 — 여행 루트 플래너",
+  title: "초대 확인",
 };
 
 /** 링크를 눌렀을 때 서버가 내린 판정. 화면은 이 값만 본다. */
@@ -77,7 +77,7 @@ export default async function JoinPage({
     <PageShell header={<AppHeader title="초대 확인" />}>
       <div className="mx-auto w-full max-w-md px-4 pb-24 pt-6 pb-safe lg:py-12">
         {denial ? (
-          <section className="rounded-2xl border border-line bg-white p-6 text-center">
+          <section className="rounded-2xl border border-line bg-surface p-6 text-center">
             <p className="text-3xl" aria-hidden>
               🔒
             </p>
@@ -87,7 +87,7 @@ export default async function JoinPage({
             <p className="mt-2 text-sm text-muted">{denial}</p>
           </section>
         ) : (
-          <section className="rounded-2xl border border-line bg-white p-6">
+          <section className="rounded-2xl border border-line bg-surface p-6">
             <p className="text-3xl" aria-hidden>
               ✈️
             </p>

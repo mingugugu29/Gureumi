@@ -16,7 +16,7 @@ export default function HomeEntry() {
     <Link
       href="/trip/new"
       onClick={() => markDirection("forward")}
-      className="group relative mt-8 block overflow-hidden rounded-[1.75rem] bg-white/70 p-[1.5px] shadow-dream backdrop-blur-sm transition hover:shadow-portal"
+      className="group relative mt-8 block overflow-hidden rounded-[1.75rem] bg-surface/70 p-[1.5px] shadow-dream backdrop-blur-sm transition hover:shadow-portal"
     >
       {/* 테두리 글로우 — 민트에서 보라로. 레퍼런스 포털의 두 색이다.
           테두리를 border 로 그리지 않고 **배경 그라데이션 + 안쪽 카드**로 만든 이유:

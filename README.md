@@ -90,7 +90,9 @@ npm run dev
 - [x] **W1** — 기상청 단기예보 연동 (`/api/weather`, 격자변환·요약·캐시) + Day별 날씨 배지 + 날씨 화면효과(비/눈/흐림)
 - [x] **W3** — 날씨를 **Open-Meteo 기본 + 기상청 덮어쓰기**로 전환 (키 없이도 16일치 동작)
 - [x] **S1~S5** — 앱 안 키 설정 `/settings`, 진입 관문, 🔑 버튼, 지도 키 거부 화면 표시
-- [x] **V5-a** — 일행 권한(`modules/party/permissions.ts`)·게스트 신원·권한 띠 + 모바일 앱 흐름/`/phone` 목업
+- [x] **V5-a** — 일행 권한(`modules/party/permissions.ts`)·게스트 신원·권한 띠 + 모바일 앱 흐름
+      · 2026-11-03 **폰 목업(`/phone`·`PhoneFrame`) 제거** — 오너 지시로 평범한 반응형 웹으로 간다.
+      폰 확인은 브라우저 창을 좁히거나 실제 기기(cloudflared 터널)로 본다
 - [x] **V5-b** — **초대 링크**: 발급·복사·폐기·재발급(`InviteSheet`) + 도착 검증 화면 `/join/[token]`
 - [x] **V5-d** — **직접 검색해서 Day에 담기**(`StopSearchSheet`, 브라우저 자동완성 — 서버 키 불필요)
       + `Category` 에 `other` 추가 / 추천 전용 `CourseCategory` 분리
@@ -100,7 +102,16 @@ npm run dev
       `DreamSky` 는 `app/layout.tsx` 에서 한 번만 마운트한다
 - [x] **W4** — **지도 위 비·눈 이스터에그**(`MapWeather`). 연출 정의는 `modules/weather/scene.ts` 한 곳
 - [ ] V4 — 추천(실데이터) → Day에 담기 + 저장 (**Supabase·Places 서버 키 필요**)
-- [ ] V5-c — 게스트 참여(닉네임 입력) · 일행 목록 · 투표자 표시
-- [ ] V6 — 동선/이동시간(Routes) + 상세시트 + 마감
+- [x] **V5-c** — 게스트 참여(닉네임 입력) · 일행 목록 · 투표자 표시
+- [x] **V6-a** — **동선·이동시간**: 도보/차 토글 + 구간별 시간·거리 + 합계.
+      키 없이는 직선거리 **추정치**(`· 추정` 으로 표시), 경로 서버 키가 있으면
+      Routes API 가 **Day당 1콜**로 재어 실제 값으로 덮는다
+      (`modules/trip/travel.ts`·`routesApi.ts`·`useTripTravel.ts`, `/api/trip/travel`)
+- [ ] 🧪 **G1 — 동행 캐릭터 "구르미"** (`modules/companion/`, `components/trip/Companion.tsx`)
+      **판단 대기 중인 시제품**이다. 여행이 다가오면 설레고, 비 예보면 우산을 들고,
+      장소를 담으면 반응한다. **다마고치가 아니다** — 방치해도 시들지 않는다(전제는 모듈 주석).
+      걷어낼 때는 위 두 경로 + `tests/companion.test.ts` + `RouteEditor` 의 한 줄이면 끝난다
+- [ ] V6-b — 장소 상세 시트 (사진은 탭했을 때 1장만 — 기획서 §8-2 1번)
+- [ ] V6-c — 일행 관리(`member:manage`) 권한 변경·내보내기
 
 > v1 코스 경로는 v2 편집기가 동작할 때까지 **그대로 살려둔다**(추가 방식). V4 완료 후 제거.

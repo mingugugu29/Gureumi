@@ -1,16 +1,18 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
+import { APP_DESCRIPTION, APP_NAME } from "@/modules/brand";
 import DreamSky from "@/components/home/DreamSky";
+import ThemeToggle from "@/components/shell/ThemeToggle";
 import KeySettings from "@/components/settings/KeySettings";
 import SettingsLauncher from "@/components/settings/SettingsLauncher";
 import { SKIP_COOKIE, setupState } from "@/modules/settings/gate";
 import { isSettingsEnabled } from "@/modules/settings/keyStore";
 
 export const metadata: Metadata = {
-  title: "여행 루트 플래너",
-  description:
-    "여행지와 날짜만 정하면 Day별 일정표가 만들어집니다. 링크 하나로 일행을 불러 같이 짜세요.",
+  // 화면마다 제목을 주고, 안 주면 앱 이름만 뜬다. 이름의 출처는 `modules/brand.ts` 하나다.
+  title: { default: APP_NAME, template: `%s — ${APP_NAME}` },
+  description: APP_DESCRIPTION,
 };
 
 /**
@@ -37,13 +39,23 @@ export default async function RootLayout({
   const gate = setupState(skipped);
 
   return (
-    <html lang="ko">
+    <html lang="ko" suppressHydrationWarning>
+      <head>
+        {/* 첫 그림 전에 테마를 정한다 — 안 그러면 라이트가 번쩍였다 다크로 바뀐다.
+            저장된 선택이 없으면 기기 설정(prefers-color-scheme)을 따른다. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-screen font-sans text-ink antialiased">
         {/* 꿈결 하늘 — **모든 화면 뒤에** 깔린다. (2026-11-02 오너 지시로 전 화면 적용)
             레이아웃에 두는 이유: 화면마다 붙이면 빠뜨리는 화면이 생기고, 화면을 넘길 때
             배경이 **다시 그려져 깜빡인다**. 여기 두면 배경은 가만히 있고 내용만 바뀐다.
             body 에 bg-paper 를 주지 않는 것도 같은 이유 — 크림색이 하늘을 덮어 버린다. */}
         <DreamSky />
+        <ThemeToggle />
 
         {gate.blocked ? (
           <KeySettings

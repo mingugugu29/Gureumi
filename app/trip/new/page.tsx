@@ -4,7 +4,7 @@ import TripCreateForm from "@/components/trip/TripCreateForm";
 import { queryToDraft } from "@/modules/trip/draft";
 
 export const metadata = {
-  title: "여행 만들기 — 여행 루트 플래너",
+  title: "여행 만들기",
 };
 
 export default async function TripNewPage({

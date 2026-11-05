@@ -4,7 +4,7 @@ import KeySettings from "@/components/settings/KeySettings";
 import { isSettingsEnabled } from "@/modules/settings/keyStore";
 
 export const metadata = {
-  title: "API 키 설정 — 여행 루트 플래너",
+  title: "API 키 설정",
 };
 
 export const dynamic = "force-dynamic";

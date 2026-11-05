@@ -1,0 +1,109 @@
+"use client";
+
+// [동행] 여행에 따라다니는 캐릭터. (G1 — 게임화 1차 시험, 2026-11-03)
+//
+// 🧪 이건 **판단용 시제품이다.** 마음에 안 들면 이 파일과 `modules/companion/` 을
+//    지우고 `RouteEditor` 에서 한 줄 빼면 흔적이 남지 않는다.
+//
+// 그림을 왜 SVG로 그렸나
+//   이 앱에는 이미지가 **한 장도 없다**(이모지와 CSS 뿐). 캐릭터는 첫 아트 자산인데,
+//   PNG로 시작하면 표정 하나 늘릴 때마다 그림 파일이 늘어난다. 먼저 코드로 그려 두면
+//   표정·소품을 공짜로 늘렸다 줄였다 하며 **개념이 맞는지부터** 볼 수 있다.
+//   (개념이 통과하면 그때 제대로 된 그림으로 갈아 끼우면 된다.)
+//
+// 🟣 2026-11-04 — 구름에서 **슬라임**으로 바뀌었다 (오너 지시).
+//   그리고 그림이 이 파일을 떠나 `modules/companion/slime.ts` 로 갔다. 같은 캐릭터가
+//   지도의 "내 위치" 마커로도 서기 때문이다 — 거기는 React 밖이라 JSX 를 못 쓴다.
+//   여기는 이제 **말풍선·쓰다듬기·흔들림**만 맡는다. 몸은 slime.ts 가 그린다.
+//
+// 🌦️ 2026-11-05 — 구르미 뒤에 **그날 날씨 무대**가 생겼다 (오너 지시).
+//   그전까지 날씨는 화면 전체(글자 뒤)에 내렸는데, 글자를 방해하지 않으려고 자꾸
+//   옅게 누르다 보니 "있으나 마나"가 됐다. 작은 상자 안으로 옮기니 진해도 되고
+//   방해하지도 않는다 — 그래서 화면 배경 연출(`WeatherScene`)은 **없앴다**.
+//   무대 자체는 `components/companion/GurumiStage.tsx` 가 그린다.
+//   🪟 2026-11-05 — 그 무대의 **하늘 면과 테두리는 걷어냈다**(오너 지시).
+//      해·구름·비만 공중에 떠 있고, 카드 안에 또 다른 상자가 생기지 않는다.
+import { useEffect, useRef, useState } from "react";
+import type { WeatherCondition } from "@/types";
+import type { CompanionMood, CompanionView } from "@/modules/companion/mood";
+import { WEATHER_LABEL, weatherLayer } from "@/modules/companion/stage";
+import GurumiStage from "../companion/GurumiStage";
+
+export interface CompanionProps {
+  view: CompanionView;
+  /** 이름. 아직 정하지 않았으면 비워 둔다 — 이름 없이도 말은 한다. */
+  name?: string;
+  /**
+   * 지금 보고 있는 날의 날씨 — 구르미 둘레에 뜬다. 모르면 null.
+   *
+   * 모르면 **아무것도 안 뜬다**(구르미만 있다). 맑은 해를 띄우면 그건
+   *   "예보가 없다"가 아니라 "맑다"는 말이 된다 — 지어내지 않는다.
+   */
+  condition?: WeatherCondition | null;
+}
+
+export default function Companion({
+  view,
+  name,
+  condition = null,
+}: CompanionProps) {
+  /** 쓰다듬었을 때의 짧은 반응. 지나가면 원래 기분으로 돌아간다. */
+  const [poked, setPoked] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  function poke() {
+    setPoked(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPoked(false), 1600);
+  }
+
+  const mood: CompanionMood = poked ? "delighted" : view.mood;
+  const line = poked ? "헤헤, 간지러워" : view.line;
+
+  return (
+    <div className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-surface/70 px-3 py-2.5 shadow-soft backdrop-blur">
+      <button
+        type="button"
+        onClick={poke}
+        aria-label={`${name || "동행"} 쓰다듬기${
+          condition ? ` — 그날 ${WEATHER_LABEL[condition]}` : ""
+        }`}
+        className="companion-bob shrink-0 rounded-2xl transition active:scale-95"
+      >
+        <GurumiStage
+          layer={weatherLayer(condition)}
+          mood={mood}
+          prop={view.prop}
+          star
+          hop={mood === "delighted"}
+          className="h-[4.5rem] w-[4.5rem]"
+        />
+      </button>
+
+      <div className="min-w-0 flex-1">
+        {name && <p className="text-xs font-medium text-brand-700">{name}</p>}
+        {/* 말풍선 — 꼬리는 왼쪽(캐릭터 쪽)에 붙인다 */}
+        <p className="relative inline-block rounded-xl rounded-bl-sm bg-paper-soft px-3 py-1.5 text-sm text-ink">
+          {line}
+        </p>
+      </div>
+
+      <style>{`
+        /* 가만히 있어도 조금씩 뜬다 — 살아 있다는 신호는 이 정도면 충분하다 */
+        .companion-bob { animation: companion-bob 3.2s ease-in-out infinite; }
+        @keyframes companion-bob {
+          0%, 100% { transform: translateY(0); }
+          50%      { transform: translateY(-3px); }
+        }
+        /* 움직임에 민감한 사용자에게는 흔들지 않는다 (WeatherScene 과 같은 규칙) */
+        @media (prefers-reduced-motion: reduce) {
+          .companion-bob { animation: none; }
+        }
+      `}</style>
+    </div>
+  );
+}

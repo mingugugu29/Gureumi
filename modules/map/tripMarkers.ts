@@ -1,5 +1,6 @@
-// [여행루트] 여행 전용 마커 — 숙소 아이콘 + Day별 색 번호핀. (V3-c)
+// [여행루트] 여행 전용 마커 — 숙소 아이콘 + Day별 색 번호핀 + 내 위치(구르미). (V3-c / V6-d)
 // v1(markers.ts)은 카테고리 기준이라 그대로 두고, 여행용은 여기서 따로 만든다.
+import { slimeSvgMarkup } from "@/modules/companion/slime";
 
 /**
  * Day별 구분 색. "전체 보기"에서 어느 날 동선인지 색으로 구분한다.
@@ -74,4 +75,57 @@ export function buildNumberedPin(
     scale: highlighted ? 1.4 : 1.1,
   });
   return pin.element;
+}
+
+/**
+ * 내 위치 마커 — **구르미가 거기 서 있다.** (2026-11-04 오너 지시)
+ *
+ * 왜 파란 점이 아닌가
+ *   지도 앱의 파란 점은 "장치의 위치"지만, 이 앱에서 내 위치는 *일정 위의 내 자리*다.
+ *   같이 짜는 사람이 여럿인 화면에서 파란 점은 그냥 점이고, 캐릭터는 "나"로 읽힌다.
+ *   캐릭터를 들여놨으면 가장 쓸모 있는 자리에 세우는 게 맞다.
+ *
+ * 정확도 원(accuracy circle)은 여기서 그리지 않는다 — 그건 Circle 오버레이라
+ *   마커의 일이 아니다. 필요해지면 TripMap 이 지도에 직접 올린다.
+ *
+ * ⚠️ 별(star)은 끈다. 14px 짜리 마커에서는 별이 몸만큼 커 보여서 뭔지 알 수 없다.
+ */
+export function buildMeContent(): HTMLElement {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = [
+    "display:flex",
+    "flex-direction:column",
+    "align-items:center",
+    "gap:2px",
+    // 마커 기준점은 **발밑**이어야 한다 — 가운데로 두면 캐릭터가 위치보다 아래에 선다.
+    "transform:translateY(-6px)",
+    "pointer-events:none",
+  ].join(";");
+
+  const body = document.createElement("div");
+  body.style.cssText = "width:38px;height:38px;filter:drop-shadow(0 2px 6px rgba(74,60,99,0.45))";
+  body.innerHTML = slimeSvgMarkup({ mood: "travelling", star: false });
+  const svg = body.querySelector("svg");
+  if (svg) {
+    svg.setAttribute("width", "38");
+    svg.setAttribute("height", "38");
+  }
+
+  const label = document.createElement("span");
+  label.textContent = "나";
+  label.style.cssText = [
+    "padding:1px 7px",
+    "border-radius:999px",
+    "background:#4A3C63",
+    "color:#FFFFFF",
+    "font-family:Pretendard,system-ui,sans-serif",
+    "font-size:11px",
+    "font-weight:700",
+    "line-height:1.5",
+    "white-space:nowrap",
+    "box-shadow:0 1px 4px rgba(0,0,0,0.3)",
+  ].join(";");
+
+  wrap.append(body, label);
+  return wrap;
 }

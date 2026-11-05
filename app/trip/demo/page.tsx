@@ -13,16 +13,21 @@
 //   주소에 손으로 적은 값이 가장 명시적이고, 보기 전용으로 참여한 브라우저에서
 //   다른 권한 화면을 확인할 길이 남아 있어야 한다(그게 이 장치의 목적이다).
 //   신원(누가 담았나·누가 투표했나)은 미리보기로 바뀌지 않는다 — 권한만 갈아끼운다.
+//
+// 🌧️ `?sky=rain|shower|snow|sleet|clear|partly|cloudy` 로 **연출을 미리 볼 수 있다**.
+//   비 오는 날을 기다리지 않고 "비가 어떻게 보이나"를 확인하는 용도다.
+//   **연출만** 바뀐다 — 날씨 배지·온도·강수확률은 예보 그대로다(scene.ts 주석).
 import RouteEditor from "@/components/trip/RouteEditor";
 import { queryToDraft } from "@/modules/trip/draft";
 import { mockTrip, tripFromDraft } from "@/modules/trip/mock";
 import { isTripRole } from "@/modules/party/permissions";
 import { listMembers } from "@/modules/party/memberStore";
 import { resolveTripViewer } from "@/modules/party/tripAccess";
+import { isWeatherCondition } from "@/modules/weather/scene";
 import type { TripRole } from "@/types";
 
 export const metadata = {
-  title: "루트 편집기 (목업) — 여행 루트 플래너",
+  title: "루트 편집기 (목업)",
 };
 
 /**
@@ -57,6 +62,9 @@ export default async function TripDemoPage({
     ? params.as
     : (viewer?.role ?? "owner");
 
+  // 연출 미리보기. 모르는 값이 오면 조용히 무시한다(`?as=` 와 같은 태도).
+  const sky = isWeatherCondition(params.sky) ? params.sky : null;
+
   return (
     <RouteEditor
       initialTrip={trip}
@@ -68,6 +76,7 @@ export default async function TripDemoPage({
       me={viewer?.actor ?? null}
       members={listMembers(trip.id)}
       rolePreview={{ path: "/trip/demo", query: queryWithoutRole(params) }}
+      skyPreview={sky}
     />
   );
 }

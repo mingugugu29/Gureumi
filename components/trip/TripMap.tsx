@@ -1,6 +1,6 @@
 "use client";
 
-// [여행루트] 지도 — 숙소 마커 + Day별 번호 핀 + 연결선. (V3 / V3-c 전체보기)
+// [여행루트] 지도 — 숙소 마커 + Day별 번호 핀 + 연결선 + 내 위치(구르미). (V3 / V3-c / V6-d)
 //
 // groups 로 여러 Day를 한꺼번에 그릴 수 있다.
 //   Day 하나만 보기 = groups 길이 1, 전체 보기 = Day 전부.
@@ -14,9 +14,17 @@ import {
 } from "@/modules/map/authFailure";
 import {
   buildBaseContent,
+  buildMeContent,
   buildNumberedPin,
   dayColor,
 } from "@/modules/map/tripMarkers";
+import {
+  canRetry,
+  geoStatusText,
+  isFarFromTrip,
+} from "@/modules/map/geolocation";
+import { useMyLocation } from "@/modules/map/useMyLocation";
+import { haversineM } from "@/modules/geo/distance";
 import { sortStops } from "@/modules/trip/reorder";
 import MapWeather from "./MapWeather";
 
@@ -58,6 +66,9 @@ export default function TripMap({
     Map<string, google.maps.marker.AdvancedMarkerElement>
   >(new Map());
   const linesRef = useRef<Map<string, google.maps.Polyline>>(new Map());
+  /** 내 위치 마커(구르미). 위치를 받기 전에는 만들지 않는다. */
+  const meMarkerRef =
+    useRef<google.maps.marker.AdvancedMarkerElement | null>(null);
 
   const onMarkerClickRef = useRef(onMarkerClick);
   onMarkerClickRef.current = onMarkerClick;
@@ -116,6 +127,50 @@ export default function TripMap({
     }
     baseMarkerRef.current.position = base;
   }, [base, status]);
+
+  // 내 위치 — 구르미를 세운다. (V6-d)
+  //   위치가 없으면 마커 자체가 없다. "모르면 그리지 않는다"는 날씨와 같은 규칙이다.
+  const me = useMyLocation();
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || status !== "ready") return;
+
+    if (!me.position) {
+      if (meMarkerRef.current) {
+        meMarkerRef.current.map = null;
+        meMarkerRef.current = null;
+      }
+      return;
+    }
+
+    if (!meMarkerRef.current) {
+      meMarkerRef.current = new google.maps.marker.AdvancedMarkerElement({
+        map,
+        content: buildMeContent(),
+        title: "내 위치",
+        zIndex: 1001, // 숙소보다도 위 — 가장 "지금"인 정보다
+      });
+    }
+    meMarkerRef.current.position = me.position;
+  }, [me.position, status]);
+
+  /** 내가 여행지에서 멀리 있나 — 멀면 버튼을 눌러도 화면을 끌고 가지 않는다(이유는 geolocation.ts). */
+  const farFromTrip = me.position
+    ? isFarFromTrip(haversineM(me.position, base))
+    : false;
+
+  /** 내 위치 버튼 — 없으면 묻고, 있으면 그리로 옮긴다. */
+  function handleMeClick() {
+    if (!me.position) {
+      me.request();
+      return;
+    }
+    const map = mapRef.current;
+    if (!map) return;
+    // 직접 누른 건 명시적 요청이다 — 멀어도 간다(자동일 때만 안 간다).
+    map.panTo(me.position);
+    map.setZoom(Math.max(map.getZoom() ?? 15, 15));
+  }
 
   // Day별 핀 + 연결선 + 화면 맞춤
   useEffect(() => {
@@ -199,7 +254,7 @@ export default function TripMap({
 
       {/* 범례 — 전체 보기일 때 어느 색이 며칠인지 */}
       {status === "ready" && groups.length > 1 && (
-        <div className="pointer-events-none absolute left-3 top-3 z-[2] flex flex-wrap gap-1.5 rounded-xl bg-white/90 px-2.5 py-2 shadow-soft backdrop-blur">
+        <div className="pointer-events-none absolute left-3 top-3 z-[2] flex flex-wrap gap-1.5 rounded-xl bg-surface/90 px-2.5 py-2 shadow-soft backdrop-blur">
           <span className="flex items-center gap-1 text-[11px] font-medium text-ink">
             <span className="inline-block h-2.5 w-2.5 rounded-full bg-ink" />
             숙소
@@ -219,12 +274,39 @@ export default function TripMap({
         </div>
       )}
 
+      {/* 내 위치 — 지도 맨 아래 줄(구글 로고·저작권)을 피해 한 칸 올려 둔다. */}
+      {status === "ready" && (
+        <div className="absolute bottom-9 right-3 z-[2] flex flex-col items-end gap-1.5">
+          {geoStatusText(me.status) && (
+            <p className="max-w-[220px] rounded-xl bg-surface/95 px-2.5 py-1.5 text-right text-[11px] leading-snug text-muted shadow-soft backdrop-blur">
+              {geoStatusText(me.status)}
+            </p>
+          )}
+          {/* 멀리 있다는 사실은 마커가 안 보이는 이유라서 말해 준다 — 안 그러면 고장으로 본다. */}
+          {farFromTrip && (
+            <p className="max-w-[220px] rounded-xl bg-surface/95 px-2.5 py-1.5 text-right text-[11px] leading-snug text-muted shadow-soft backdrop-blur">
+              지금 여행지에서 멀리 있어요 — 눌러서 내 위치로 가 볼 수 있어요
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleMeClick}
+            disabled={!me.position && !canRetry(me.status)}
+            aria-label={me.position ? "내 위치로 이동" : "내 위치 보기"}
+            className="flex items-center gap-1.5 rounded-full bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow-soft backdrop-blur transition hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <span aria-hidden>{me.status === "asking" ? "⏳" : "📍"}</span>
+            {me.position ? "내 위치" : "내 위치 보기"}
+          </button>
+        </div>
+      )}
+
       {status !== "ready" && (
         <div className="absolute inset-0 flex items-center justify-center bg-paper-soft p-4 text-center text-sm">
           {status === "loading" ? (
             <span className="text-muted-soft">🗺️ 지도를 불러오는 중…</span>
           ) : (
-            <span className="text-amber-700">
+            <span className="text-amber-700 dark:text-amber-300">
               🗺️ 지도를 표시할 수 없습니다.
               <br />
               <span className="text-xs text-muted">{errorMsg}</span>

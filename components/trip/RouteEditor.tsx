@@ -7,10 +7,36 @@
 // 그때 바뀌는 건 "핸들러 안쪽"뿐이고, 아래 UI와 모듈 호출 구조는 그대로 간다.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import type { ActorRef, Day, Stop, Trip, TripMember, TripRole } from "@/types";
+import { useEffect, useMemo, useState } from "react";
+import type {
+  ActorRef,
+  Day,
+  Stop,
+  Trip,
+  TripMember,
+  TripRole,
+  WeatherCondition,
+} from "@/types";
 import { moveStop, nextSortKey } from "@/modules/trip/reorder";
-import { dayDistanceM } from "@/modules/trip/route";
+import {
+  applyMeasuredLegs,
+  routeLegs,
+  routePoints,
+  sumLegs,
+  type RouteLeg,
+} from "@/modules/trip/route";
+import {
+  DEFAULT_TRAVEL_MODE,
+  formatDistance,
+  formatDuration,
+  type TravelMode,
+} from "@/modules/trip/travel";
+import { useTripTravel } from "@/modules/trip/useTripTravel";
+import {
+  companionView,
+  dayDiff,
+  todayLocal,
+} from "@/modules/companion/mood";
 import { draftToQuery } from "@/modules/trip/draft";
 import { mockCandidates } from "@/modules/trip/mock";
 import { stopFromSearch } from "@/modules/trip/placeFromSearch";
@@ -25,12 +51,14 @@ import PageShell from "../shell/PageShell";
 import RoleBanner, { type RolePreview } from "../party/RoleBanner";
 import InviteSheet from "../party/InviteSheet";
 import MemberSheet from "../party/MemberSheet";
+import StopDetailSheet from "./StopDetailSheet";
 import StopSearchSheet from "./StopSearchSheet";
+import TravelModeToggle from "./TravelModeToggle";
+import Companion from "./Companion";
 import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
 import TripMap, { type TripMapGroup } from "./TripMap";
 import WeatherBadge from "./WeatherBadge";
-import WeatherScene from "./WeatherScene";
 
 export interface RouteEditorProps {
   initialTrip: Trip;
@@ -59,6 +87,13 @@ export interface RouteEditorProps {
   members?: readonly TripMember[];
   /** 목업 전용 권한 미리보기 — 함수가 아니라 평범한 값이어야 한다(RolePreview 주석 참고). */
   rolePreview?: RolePreview;
+  /**
+   * 연출 미리보기 — 비·눈이 어떻게 보이는지 아무 날에나 확인하려고 둔다(`?sky=rain`).
+   *
+   * **연출만** 바꾼다. 날씨 배지·온도·강수확률은 예보 그대로다 —
+   *   예보를 주소창으로 바꿀 수 있으면 그건 예보가 아니다(scene.ts `isWeatherCondition`).
+   */
+  skyPreview?: WeatherCondition | null;
 }
 
 export default function RouteEditor({
@@ -69,6 +104,7 @@ export default function RouteEditor({
   me = null,
   members = [],
   rolePreview,
+  skyPreview = null,
 }: RouteEditorProps) {
   const router = useRouter();
   const [trip, setTrip] = useState<Trip>(initialTrip);
@@ -93,6 +129,23 @@ export default function RouteEditor({
   const [searchDayId, setSearchDayId] = useState<string | null>(null);
   /** 일행 목록 시트가 열려 있는지. (V5-c) 초대 시트와 같은 이유로 열 때만 마운트한다. */
   const [membersOpen, setMembersOpen] = useState(false);
+  /**
+   * 상세 시트를 열어 둔 방문지 id. null 이면 닫힘. (V6-b)
+   * 방문지 **객체**가 아니라 id 를 담는 이유: 시트 안에서 투표·메모를 고치면 trip 이
+   *   새로 만들어지는데, 객체를 담아 두면 시트는 **고치기 전 값**을 계속 들고 있게 된다.
+   */
+  const [detailStopId, setDetailStopId] = useState<string | null>(null);
+  /**
+   * 이동수단. (V6-a) 여행 전체에 하나만 둔다 — Day마다 다르게 두면
+   * "Day2는 왜 차로 나오지?" 를 매번 확인해야 한다.
+   */
+  const [travelMode, setTravelMode] = useState<TravelMode>(DEFAULT_TRAVEL_MODE);
+  /**
+   * 방금 장소를 담은 시각. (G1) 동행 캐릭터가 **사용자가 방금 한 행동**에 반응하는 근거다.
+   * 숫자(시각)를 들고 있는 이유: 연달아 담아도 매번 다시 반응해야 하므로,
+   * boolean 이면 두 번째 담기에서 상태가 안 바뀌어 반응이 안 나온다.
+   */
+  const [addedAt, setAddedAt] = useState<number | null>(null);
 
   const showingAll = selection === ALL_DAYS;
   /** 지금 화면에 보이는 Day들. 전체 보기면 전부. */
@@ -117,15 +170,55 @@ export default function RouteEditor({
     [trip.days],
   );
 
-  /** 보이는 Day들의 이동거리 합(근사치). */
-  const totalDistM = useMemo(() => {
-    const sum = visibleDays.reduce(
-      (acc, d) => acc + (dayDistanceM(d.stops, trip.base) ?? 0),
-      0,
-    );
-    return visibleStopCount > 0 ? sum : null;
+  /**
+   * 실제 이동시간 — 보이는 Day마다 **1콜**. (V6-a)
+   * 키가 없거나 거부돼도 아무 일도 일어나지 않는다 → 아래 구간은 추정치로 남는다.
+   */
+  const travelDays = useMemo(
+    () =>
+      visibleDays.map((d) => ({
+        dayId: d.id,
+        points: routePoints(d.stops, trip.base),
+      })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibleDays, trip.base, visibleStopCount]);
+    [visibleDays, trip.base],
+  );
+  const travel = useTripTravel(travelDays, travelMode);
+
+  /** Day별 구간 — 추정치를 만들고, 받아 온 실측이 있으면 그 위에 덮는다. */
+  const legsByDay = useMemo(() => {
+    const map = new Map<string, RouteLeg[]>();
+    for (const d of visibleDays) {
+      map.set(
+        d.id,
+        applyMeasuredLegs(
+          routeLegs(d.stops, trip.base, travelMode),
+          travel.byDay.get(d.id),
+        ),
+      );
+    }
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleDays, trip.base, travelMode, travel.byDay]);
+
+  /** 보이는 Day들의 이동 합계(거리 + 시간). 구간이 없으면 null. */
+  const travelTotal = useMemo(
+    () => sumLegs(visibleDays.flatMap((d) => legsByDay.get(d.id) ?? [])),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [visibleDays, legsByDay],
+  );
+
+  /**
+   * 방금 담은 반응이 아직 살아 있는가. (G1)
+   * 2.4초만 유지한다 — 더 길면 "담았다"가 아니라 "원래 저 표정"이 돼 버린다.
+   */
+  const [justAdded, setJustAdded] = useState(false);
+  useEffect(() => {
+    if (addedAt == null) return;
+    setJustAdded(true);
+    const t = setTimeout(() => setJustAdded(false), 2400);
+    return () => clearTimeout(t);
+  }, [addedAt]);
 
   // 날씨 — 키가 없거나 실패해도 화면은 그대로 동작한다(조용히 비운다)
   const tripDates = useMemo(
@@ -134,11 +227,34 @@ export default function RouteEditor({
   );
   const weather = useWeather(trip.base, tripDates);
 
-  /** 화면 분위기는 "지금 보고 있는 날"을 따른다. 전체 보기면 첫날 기준. */
+  /**
+   * 화면 분위기는 "지금 보고 있는 날"을 따른다. 전체 보기면 첫날 기준.
+   * `skyPreview` 가 있으면 그게 이긴다 — 확인용 장치이므로 명시한 값이 가장 세다(`?as=` 와 같은 태도).
+   */
   const sceneCondition =
-    (visibleDays[0]?.date
+    skyPreview ??
+    ((visibleDays[0]?.date
       ? weather.byDate.get(visibleDays[0].date)?.condition
-      : null) ?? null;
+      : null) ??
+      null);
+
+  /**
+   * 동행 캐릭터의 기분. (G1 — 게임화 1차 시험)
+   * 규칙은 전부 `modules/companion/mood.ts` 에 있고 여기서는 **재료만 모은다**.
+   */
+  const companion = useMemo(() => {
+    const today = todayLocal();
+    const until = dayDiff(today, trip.startDate);
+    const afterEnd = dayDiff(trip.endDate, today);
+    return companionView({
+      daysUntilStart: until,
+      // 끝난 날 당일(0)은 아직 "여행 중"으로 둔다 — 그날 저녁까지는 여행이다.
+      daysSinceEnd: afterEnd != null && afterEnd > 0 ? afterEnd : null,
+      condition: sceneCondition,
+      stopCount: allStops.length,
+      justAdded,
+    });
+  }, [trip.startDate, trip.endDate, sceneCondition, allStops.length, justAdded]);
 
   /** "여행지·날짜 수정"으로 표지에 되돌릴 현재 값. */
   const editQuery = useMemo(
@@ -199,6 +315,35 @@ export default function RouteEditor({
     );
   }
 
+  /**
+   * 메모를 고친다. (V6-b — 상세 시트에서만 부른다)
+   * 값은 이미 `normalizeNote` 를 거친 것이라 여기서는 그대로 넣는다.
+   */
+  function handleNote(dayId: string, stopId: string, note: string | null) {
+    if (!can(role, "stop:note")) return;
+    const day = trip.days.find((d) => d.id === dayId);
+    if (!day) return;
+    updateStops(
+      dayId,
+      day.stops.map((s) => (s.id === stopId ? { ...s, note } : s)),
+    );
+  }
+
+  /**
+   * 상세 시트가 가리키는 방문지 — **지금 trip 에서 다시 찾는다.**
+   *   시트 안에서 투표·메모를 고치면 여기서 새 값이 나온다(id 만 들고 있는 이유).
+   *   방금 삭제된 경우에는 못 찾으므로 시트가 저절로 닫힌다 — 유령 시트가 남지 않는다.
+   */
+  const detailTarget = detailStopId
+    ? (() => {
+        for (const day of trip.days) {
+          const stop = day.stops.find((st) => st.id === detailStopId);
+          if (stop) return { day, stop };
+        }
+        return null;
+      })()
+    : null;
+
   /** 목업 후보를 맨 뒤에 담는다. V4에서 추천/검색 시트로 교체. */
   function handleAddMock(dayId: string) {
     if (!can(role, "stop:add")) return;
@@ -215,6 +360,7 @@ export default function RouteEditor({
       ...day.stops,
       { ...candidate, dayId: day.id, sortKey: nextSortKey(day.stops) },
     ]);
+    setAddedAt(Date.now());
   }
 
   /** 직접 검색으로 고른 장소를 맨 뒤에 담는다. (V5-d) */
@@ -234,6 +380,7 @@ export default function RouteEditor({
       }),
     ]);
     setSearchDayId(null);
+    setAddedAt(Date.now());
   }
 
   if (trip.days.length === 0) return null;
@@ -250,7 +397,6 @@ export default function RouteEditor({
     <>
       {/* 날씨 배경은 셸 **밖**에 둔다 — 화면 전환 중 transform 에 끌려다니면 안 된다.
           이유는 globals.css 의 화면 전환 주석에 적어 뒀다. */}
-      <WeatherScene condition={sceneCondition} />
 
       <PageShell
         header={
@@ -300,7 +446,7 @@ export default function RouteEditor({
               <button
                 type="button"
                 onClick={() => setMembersOpen(true)}
-                className="flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
+                className="flex-1 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
               >
                 👥 일행{members.length > 0 ? ` ${members.length}` : ""}
               </button>
@@ -309,7 +455,7 @@ export default function RouteEditor({
                 <button
                   type="button"
                   onClick={() => setInviteOpen(true)}
-                  className="flex-1 rounded-full border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
+                  className="flex-1 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
                 >
                   🔗 일행 초대
                 </button>
@@ -341,10 +487,29 @@ export default function RouteEditor({
               {showingAll ? "전체 일정" : `Day${visibleDays[0]?.dayIndex}`} ·{" "}
               {visibleStopCount}곳
             </span>
-            {totalDistM != null && (
+            {travelTotal && (
               <span className="text-muted">
-                이동 약 {(totalDistM / 1000).toFixed(1)}km
+                이동 {formatDuration(travelTotal.minutes)} ·{" "}
+                {formatDistance(travelTotal.distanceM)}
+                {/* 합계도 추정인지 실측인지 밝힌다. 왜 추정인지는 제목(툴팁)에 둔다 —
+                    키가 없는 상태가 정상이므로 경고문을 상시로 띄울 일은 아니다. */}
+                {travelTotal.source === "estimate" && (
+                  <span
+                    className="text-muted-soft"
+                    title={
+                      travel.note ??
+                      "직선거리로 어림한 값입니다. 경로 키를 넣으면 실제 경로로 바뀝니다."
+                    }
+                  >
+                    {" "}
+                    · 추정
+                  </span>
+                )}
               </span>
+            )}
+            {/* 이동수단 토글 — 요약 줄에 두는 이유: 바뀌는 값(이동 시간)이 바로 옆에 있다 */}
+            {visibleStopCount > 0 && (
+              <TravelModeToggle mode={travelMode} onChange={setTravelMode} />
             )}
             {!showingAll && visibleDays[0]?.date && (
               <WeatherBadge weather={weather.byDate.get(visibleDays[0].date)} />
@@ -353,6 +518,10 @@ export default function RouteEditor({
               <span className="text-muted-soft">📝 {visibleDays[0].memo}</span>
             )}
           </div>
+
+          {/* 🧪 동행 캐릭터 (G1 시험). 아니다 싶으면 이 한 줄과 `components/trip/Companion.tsx`,
+              `modules/companion/` 을 지우면 끝난다 — 다른 기능은 이 캐릭터를 모른다. */}
+          <Companion view={companion} name="구르미" condition={sceneCondition} />
 
           {weather.problem && (
             <p className="mt-2 text-xs text-muted-soft">
@@ -371,8 +540,8 @@ export default function RouteEditor({
                 className={[
                   "flex-1 rounded-full border px-4 py-2.5 text-sm transition sm:py-2",
                   mobilePane === pane
-                    ? "border-ink bg-ink text-white"
-                    : "border-line bg-white text-muted",
+                    ? "border-ink bg-ink text-paper"
+                    : "border-line bg-surface text-muted",
                 ].join(" ")}
               >
                 {pane === "list" ? "목록" : "지도"}
@@ -430,8 +599,8 @@ export default function RouteEditor({
                   )}
 
                   <StopList
-                    base={trip.base}
                     stops={day.stops}
+                    legs={legsByDay.get(day.id) ?? []}
                     dayIndex={day.dayIndex}
                     role={role}
                     me={me}
@@ -443,6 +612,7 @@ export default function RouteEditor({
                     onVote={(stopId) => handleVote(day.id, stopId)}
                     onDelete={(stopId) => handleDelete(day.id, stopId)}
                     onHighlight={setHighlightedStopId}
+                    onOpenDetail={setDetailStopId}
                   />
 
                   {/* 장소를 담을 수 없는 권한(보기 전용)에게는 버튼을 보여주지 않는다 */}
@@ -451,14 +621,14 @@ export default function RouteEditor({
                       <button
                         type="button"
                         onClick={() => handleAddMock(day.id)}
-                        className="flex-1 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-600"
+                        className="flex-1 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-paper transition hover:bg-brand-600"
                       >
                         + 추천 받기{showingAll ? ` (Day${day.dayIndex})` : ""}
                       </button>
                       <button
                         type="button"
                         onClick={() => setSearchDayId(day.id)}
-                        className="flex-1 rounded-xl border border-line bg-white px-4 py-3 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
+                        className="flex-1 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
                       >
                         + 직접 검색해서 추가
                       </button>
@@ -513,6 +683,28 @@ export default function RouteEditor({
             router.refresh();
           }}
           onClose={() => setMembersOpen(false)}
+        />
+      )}
+
+      {/* 상세 시트도 셸 밖이다(다른 시트와 같은 이유).
+          권한은 보지 않는다 — **모두 볼 수 있다.** 안에서 할 수 있는 일(투표·메모·빼기)만
+          각자 권한을 본다. 보기 전용에게 장소 설명을 숨길 이유가 없다. */}
+      {detailTarget && (
+        <StopDetailSheet
+          stop={detailTarget.stop}
+          dayIndex={detailTarget.day.dayIndex}
+          dayDate={detailTarget.day.date ?? ""}
+          role={role}
+          me={me}
+          members={members}
+          onVote={() => handleVote(detailTarget.day.id, detailTarget.stop.id)}
+          onNote={(note) =>
+            handleNote(detailTarget.day.id, detailTarget.stop.id, note)
+          }
+          onDelete={() =>
+            handleDelete(detailTarget.day.id, detailTarget.stop.id)
+          }
+          onClose={() => setDetailStopId(null)}
         />
       )}
 

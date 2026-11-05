@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   MAP_WASH,
   MAP_WEATHER_QUIP,
-  WEATHER_WASH,
   fallingKind,
 } from "@/modules/weather/scene";
 import type { WeatherCondition } from "@/types";
@@ -18,18 +17,21 @@ const ALL: WeatherCondition[] = [
 ];
 
 describe("날씨 연출 정의", () => {
-  it("모든 날씨에 화면 배경이 있다 — 하나라도 비면 그 날씨에서 배경이 사라진다", () => {
-    for (const c of ALL) expect(WEATHER_WASH[c]).toBeTruthy();
-  });
-
-  it("모든 날씨에 지도 배경이 있다", () => {
+  it("모든 날씨에 지도 배경이 있다 — 하나라도 비면 그 날씨에서 연출이 사라진다", () => {
     for (const c of ALL) expect(MAP_WASH[c]).toBeTruthy();
   });
 
-  it("지도 쪽이 화면 배경과 다른 값이다 — 같으면 흰 지도 위에서 안 보인다", () => {
-    // 전부 같아져 버리면(복붙 실수) 이스터에그가 조용히 사라진다
-    const same = ALL.filter((c) => MAP_WASH[c] === WEATHER_WASH[c]);
-    expect(same).toEqual([]);
+  /**
+   * 2026-11-04 오너 지적("지도는 보여야 된다")으로 정한 상한을 **테스트로 박아 둔다.**
+   * 글로만 적어 두면 다음에 "좀 더 진하게" 가 들어올 때 아무도 안 본다.
+   */
+  it("지도 워시의 맨 위 alpha 가 0.18 을 넘지 않는다", () => {
+    for (const c of ALL) {
+      const alphas = [...MAP_WASH[c].matchAll(/rgba\([^)]*?,\s*([\d.]+)\)/g)].map(
+        (m) => Number(m[1]),
+      );
+      for (const a of alphas) expect(a).toBeLessThanOrEqual(0.18);
+    }
   });
 });
 

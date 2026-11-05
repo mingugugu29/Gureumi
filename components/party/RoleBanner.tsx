@@ -40,7 +40,7 @@ const PREVIEW_ROLES: TripRole[] = ["owner", "editor", "viewer"];
 const TONE: Record<TripRole, string> = {
   owner: "border-line bg-paper-soft text-muted",
   editor: "border-brand-200 bg-brand-50 text-brand-700",
-  viewer: "border-amber-200 bg-amber-50 text-amber-800",
+  viewer: "border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300",
 };
 
 export default function RoleBanner({
@@ -80,8 +80,8 @@ export default function RoleBanner({
               className={[
                 "rounded-full border px-2 py-0.5 transition",
                 r === role
-                  ? "border-ink bg-ink text-white"
-                  : "border-line bg-white text-muted hover:border-brand-300 hover:text-brand-700",
+                  ? "border-ink bg-ink text-paper"
+                  : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700",
               ].join(" ")}
             >
               {ROLE_LABEL[r]}

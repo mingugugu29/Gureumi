@@ -44,7 +44,7 @@ export default function FeedbackButton({
         type="button"
         disabled={state === "sending"}
         onClick={() => send("match")}
-        className="rounded-lg border border-line px-2 py-1 font-medium text-muted transition-colors hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+        className="rounded-lg border border-line px-2 py-1 font-medium text-muted transition-colors hover:border-emerald-300 hover:bg-emerald-50 dark:bg-emerald-400/15 hover:text-emerald-700 dark:text-emerald-300 disabled:opacity-50"
       >
         👍 맞음
       </button>
@@ -52,7 +52,7 @@ export default function FeedbackButton({
         type="button"
         disabled={state === "sending"}
         onClick={() => send("mismatch")}
-        className="rounded-lg border border-line px-2 py-1 font-medium text-muted transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+        className="rounded-lg border border-line px-2 py-1 font-medium text-muted transition-colors hover:border-rose-300 hover:bg-rose-50 dark:bg-rose-400/15 hover:text-rose-600 disabled:opacity-50"
       >
         👎 아니에요
       </button>

@@ -40,7 +40,7 @@ export default function StopSearchSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-sm lg:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm lg:items-center"
       onClick={onClose}
       role="presentation"
     >
@@ -92,14 +92,14 @@ export default function StopSearchSheet({
               <button
                 type="button"
                 onClick={() => onPick(picked)}
-                className="flex-1 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-600"
+                className="flex-1 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-paper transition hover:bg-brand-600"
               >
                 Day{dayIndex}에 담기
               </button>
               <button
                 type="button"
                 onClick={() => setPicked(null)}
-                className="rounded-xl border border-brand-200 bg-white px-4 py-2.5 text-sm font-medium text-brand-700"
+                className="rounded-xl border border-brand-200 bg-surface px-4 py-2.5 text-sm font-medium text-brand-700"
               >
                 다시 찾기
               </button>

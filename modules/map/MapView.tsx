@@ -82,6 +82,10 @@ export default function MapView({
           center: anchor ?? DEFAULT_CENTER,
           zoom: 14,
           mapId: mapConfig.mapId, // AdvancedMarkerElement 렌더에 필요
+          // 다크 모드면 벡터 지도를 어두운 색으로(클라우드 스타일이 따로 있으면 그쪽이 우선일 수 있다)
+          colorScheme: document.documentElement.classList.contains("dark")
+            ? google.maps.ColorScheme.DARK
+            : google.maps.ColorScheme.LIGHT,
           clickableIcons: false,
           mapTypeControl: false,
           streetViewControl: false,

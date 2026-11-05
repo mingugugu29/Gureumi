@@ -62,7 +62,7 @@ export default function InviteLinkReveal({
         value={url}
         onFocus={(e) => e.currentTarget.select()}
         aria-label="초대 링크 주소"
-        className="mt-3 w-full rounded-xl border border-brand-200 bg-white px-3 py-2.5 text-xs text-ink"
+        className="mt-3 w-full rounded-xl border border-brand-200 bg-surface px-3 py-2.5 text-xs text-ink"
       />
 
       <div className="mt-2 flex gap-2">
@@ -70,14 +70,14 @@ export default function InviteLinkReveal({
           type="button"
           onClick={copy}
           disabled={!url}
-          className="flex-1 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:opacity-50"
+          className="flex-1 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-paper transition hover:bg-brand-600 disabled:opacity-50"
         >
           {copied ? "✅ 복사됐어요" : "주소 복사"}
         </button>
         <button
           type="button"
           onClick={onDismiss}
-          className="rounded-xl border border-brand-200 bg-white px-4 py-2.5 text-sm font-medium text-brand-700"
+          className="rounded-xl border border-brand-200 bg-surface px-4 py-2.5 text-sm font-medium text-brand-700"
         >
           확인
         </button>

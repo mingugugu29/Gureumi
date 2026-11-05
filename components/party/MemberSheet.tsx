@@ -63,7 +63,7 @@ export default function MemberSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-sm lg:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm lg:items-center"
       onClick={onClose}
       role="presentation"
     >
@@ -114,7 +114,7 @@ export default function MemberSheet({
         )}
 
         {problem && (
-          <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          <p className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-400/15 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
             {problem}
           </p>
         )}
@@ -126,8 +126,8 @@ export default function MemberSheet({
         {canLeave && (
           <section className="mt-5 border-t border-line pt-4">
             {confirmingLeave ? (
-              <div className="rounded-xl bg-amber-50 px-3 py-3">
-                <p className="text-xs leading-relaxed text-amber-800">
+              <div className="rounded-xl bg-amber-50 dark:bg-amber-400/15 px-3 py-3">
+                <p className="text-xs leading-relaxed text-amber-800 dark:text-amber-300">
                   나가면 이 브라우저에서 <strong>{me?.displayName}</strong> 신원이
                   사라져요. 담아 둔 장소와 투표는 일정에 남지만, 다시 들어오려면
                   초대 링크가 필요하고 <strong>새 사람으로</strong> 들어옵니다.
@@ -137,7 +137,7 @@ export default function MemberSheet({
                     type="button"
                     onClick={() => setConfirmingLeave(false)}
                     disabled={busy}
-                    className="flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-xs font-medium text-ink disabled:opacity-50"
+                    className="flex-1 rounded-xl border border-line bg-surface px-3 py-2.5 text-xs font-medium text-ink disabled:opacity-50"
                   >
                     그냥 있기
                   </button>

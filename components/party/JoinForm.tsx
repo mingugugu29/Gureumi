@@ -81,7 +81,7 @@ export default function JoinForm({ token, roleLabel }: JoinFormProps) {
           maxLength={200}
           autoComplete="nickname"
           disabled={busy}
-          className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-3 text-sm text-ink placeholder:text-muted-soft disabled:opacity-60"
+          className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-3 text-sm text-ink placeholder:text-muted-soft disabled:opacity-60"
         />
       </label>
       {hint && (
@@ -94,13 +94,13 @@ export default function JoinForm({ token, roleLabel }: JoinFormProps) {
       <button
         type="submit"
         disabled={busy}
-        className="mt-4 w-full rounded-xl bg-ink px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:opacity-50"
+        className="mt-4 w-full rounded-xl bg-ink px-4 py-3.5 text-sm font-semibold text-paper transition hover:bg-brand-600 disabled:opacity-50"
       >
         {busy ? "들어가는 중…" : `${roleLabel} 권한으로 참여하기`}
       </button>
 
       {problem && (
-        <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">
+        <p className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-400/15 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
           {problem}
         </p>
       )}

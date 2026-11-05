@@ -12,6 +12,7 @@ import type { Config } from "tailwindcss";
 //
 // paper(크림 면) / ink(보랏빛 본문) / brand(보라 포인트) / muted(서브 텍스트) / dream(원본 팔레트).
 const config: Config = {
+  darkMode: "class",
   content: [
     "./app/**/*.{ts,tsx}",
     "./components/**/*.{ts,tsx}",
@@ -20,21 +21,23 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        // 다크 모드: 아래 색은 globals.css 의 CSS 변수(:root / .dark)에서 온다.
+        surface: "rgb(var(--surface) / <alpha-value>)", // 카드·시트 면 (예전 bg-white)
         paper: {
-          DEFAULT: "#F7F1EA", // 기본 면(크림) — 하늘 위에 얹히는 패널
-          soft: "#F0E9F6", // 살짝 가라앉은 면(라벤더 기운)
+          DEFAULT: "rgb(var(--paper) / <alpha-value>)", // 기본 면(크림) — 하늘 위에 얹히는 패널
+          soft: "rgb(var(--paper-soft) / <alpha-value>)", // 살짝 가라앉은 면(라벤더 기운)
         },
         ink: {
-          DEFAULT: "#4A3C63", // 본문 — 검정 대신 보랏빛. 라벤더 위의 검정은 때처럼 보인다
-          soft: "#665580", // 약한 본문
+          DEFAULT: "rgb(var(--ink) / <alpha-value>)", // 본문 — 검정 대신 보랏빛. 라벤더 위의 검정은 때처럼 보인다
+          soft: "rgb(var(--ink-soft) / <alpha-value>)", // 약한 본문
         },
         muted: {
-          DEFAULT: "#7E6E99", // 서브 텍스트
-          soft: "#A99BC0", // 보조/플레이스홀더
+          DEFAULT: "rgb(var(--muted) / <alpha-value>)", // 서브 텍스트
+          soft: "rgb(var(--muted-soft) / <alpha-value>)", // 보조/플레이스홀더
         },
         line: {
-          DEFAULT: "#E2D9F0", // 기본 보더(라벤더 기운)
-          soft: "#EFE9F8", // 옅은 구분선
+          DEFAULT: "rgb(var(--line) / <alpha-value>)", // 기본 보더(라벤더 기운)
+          soft: "rgb(var(--line-soft) / <alpha-value>)", // 옅은 구분선
         },
         /*
          * 🆕 dream — 꿈결 팔레트. (2026-11-02 오너가 준 디자인 레퍼런스)
@@ -58,9 +61,9 @@ const config: Config = {
         },
         brand: {
           // 인디고에서 **보라**로 옮겼다 — dream.violet(#A86BE8)이 500 자리다.
-          50: "#F7F1FE",
-          100: "#EEE2FC",
-          200: "#DCC6F8",
+          50: "rgb(var(--brand-50) / <alpha-value>)",
+          100: "rgb(var(--brand-100) / <alpha-value>)",
+          200: "rgb(var(--brand-200) / <alpha-value>)",
           300: "#C7A3F2",
           400: "#B583EC",
           500: "#A86BE8", // 주 포인트(보라)

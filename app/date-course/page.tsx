@@ -128,10 +128,13 @@ export default function HomePage() {
         </p>
       </header>
 
+      {/* grid 칸에는 `min-w-0` 이 필요하다. 없으면 칸의 최소폭이 **내용의 최소폭**이 돼서
+          (여기서는 주소검색 입력·지도) 폰에서 칸이 화면보다 넓어지고, 페이지 전체가
+          가로로 밀린다 — 7px 쯤이라 눈에는 잘 안 띄고 손가락에만 걸린다. */}
       <div className="grid gap-6 md:grid-cols-[340px_1fr]">
         {/* 좌측: 입력 + 결과 */}
-        <section className="flex flex-col gap-5">
-          <div className="flex flex-col gap-5 rounded-2xl border border-line bg-white p-5 shadow-soft">
+        <section className="flex min-w-0 flex-col gap-5">
+          <div className="flex flex-col gap-5 rounded-2xl border border-line bg-surface p-5 shadow-soft">
             <AddressSearch onSelect={handleSelect} />
             <RadiusSlider valueM={radiusM} onChange={setRadiusM} />
 
@@ -146,7 +149,7 @@ export default function HomePage() {
               type="button"
               disabled={!canRecommend || loading}
               onClick={recommend}
-              className="rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white shadow-soft transition-all hover:bg-brand-600 hover:shadow-lift disabled:cursor-not-allowed disabled:bg-muted-soft disabled:shadow-none"
+              className="rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-paper shadow-soft transition-all hover:bg-brand-600 hover:shadow-lift disabled:cursor-not-allowed disabled:bg-muted-soft disabled:shadow-none"
               title={canRecommend ? "" : "숙소 위치와 무드를 먼저 선택하세요"}
             >
               {loading ? "코스 만드는 중…" : "코스 추천받기"}
@@ -163,7 +166,7 @@ export default function HomePage() {
             )}
 
             {error && (
-              <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              <p className="rounded-xl bg-amber-50 dark:bg-amber-400/15 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
                 {error}
               </p>
             )}
@@ -182,7 +185,7 @@ export default function HomePage() {
         </section>
 
         {/* 우측: 지도 */}
-        <section className="min-h-[360px] md:sticky md:top-8 md:h-[calc(100vh-4rem)]">
+        <section className="min-w-0 min-h-[360px] md:sticky md:top-8 md:h-[calc(100vh-4rem)]">
           <MapView
             anchor={anchor}
             radiusM={radiusM}

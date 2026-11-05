@@ -54,14 +54,14 @@ export default function DayTabs({
         className={[
           "shrink-0 rounded-full border px-4 py-2 text-sm transition",
           selection === ALL_DAYS
-            ? "border-ink bg-ink text-white"
-            : "border-line bg-white text-muted hover:border-brand-300 hover:text-brand-700",
+            ? "border-ink bg-ink text-paper"
+            : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700",
         ].join(" ")}
       >
         <span className="font-semibold">전체</span>
         <span
           className={
-            selection === ALL_DAYS ? "ml-2 text-white/70" : "ml-2 text-muted-soft"
+            selection === ALL_DAYS ? "ml-2 text-paper/70" : "ml-2 text-muted-soft"
           }
         >
           {totalStops}곳
@@ -81,8 +81,8 @@ export default function DayTabs({
             className={[
               "flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-sm transition",
               active
-                ? "border-ink bg-ink text-white"
-                : "border-line bg-white text-muted hover:border-brand-300 hover:text-brand-700",
+                ? "border-ink bg-ink text-paper"
+                : "border-line bg-surface text-muted hover:border-brand-300 hover:text-brand-700",
             ].join(" ")}
           >
             {/* 지도 핀 색과 같은 점 — 탭과 지도를 눈으로 잇는다 */}
@@ -93,14 +93,14 @@ export default function DayTabs({
             />
             <span className="font-semibold">Day{day.dayIndex}</span>
             {label && (
-              <span className={active ? "text-white/70" : "text-muted-soft"}>
+              <span className={active ? "text-paper/70" : "text-muted-soft"}>
                 {label}
               </span>
             )}
             {day.date && (
               <WeatherBadge weather={weatherByDate?.get(day.date)} compact />
             )}
-            <span className={active ? "text-white/70" : "text-muted-soft"}>
+            <span className={active ? "text-paper/70" : "text-muted-soft"}>
               {day.stops.length}곳
             </span>
           </button>

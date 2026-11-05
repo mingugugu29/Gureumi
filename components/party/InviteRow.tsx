@@ -25,7 +25,7 @@ export interface InviteRowProps {
 const STATUS_STYLE: Record<InviteStatus, string> = {
   active: "bg-brand-50 text-brand-700",
   revoked: "bg-paper-soft text-muted",
-  expired: "bg-amber-50 text-amber-700",
+  expired: "bg-amber-50 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300",
 };
 
 /** `2026-11-02` 까지만. 시·분은 이 화면에서 쓸 데가 없다. */
@@ -87,7 +87,7 @@ export default function InviteRow({
           onClick={() => onReissue(invite)}
           disabled={busy}
           title="이 링크를 끊고 같은 조건으로 새로 만들어요"
-          className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-muted transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
+          className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted transition hover:border-brand-300 hover:text-brand-700 disabled:opacity-50"
         >
           재발급
         </button>
@@ -108,7 +108,7 @@ export default function InviteRow({
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
-                className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-muted"
+                className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-muted"
               >
                 취소
               </button>
@@ -119,7 +119,7 @@ export default function InviteRow({
               onClick={() => setConfirming(true)}
               disabled={busy}
               title="이 링크로는 더 들어올 수 없게 해요"
-              className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-amber-700 transition hover:border-amber-300 disabled:opacity-50"
+              className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-amber-700 dark:text-amber-300 transition hover:border-amber-300 disabled:opacity-50"
             >
               끊기
             </button>

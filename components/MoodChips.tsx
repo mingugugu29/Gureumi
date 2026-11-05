@@ -46,7 +46,7 @@ export default function MoodChips({ selected, onChange }: MoodChipsProps) {
               "rounded-full border px-3.5 py-1.5 text-sm font-medium transition-all " +
               (active
                 ? "border-brand-500 bg-brand-500 text-white shadow-soft"
-                : "border-line bg-white text-muted hover:border-brand-300 hover:text-ink")
+                : "border-line bg-surface text-muted hover:border-brand-300 hover:text-ink")
             }
           >
             {m.emoji} {m.labelKo}

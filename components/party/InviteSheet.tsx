@@ -68,7 +68,7 @@ export default function InviteSheet({ tripId, onClose }: InviteSheetProps) {
   return (
     // 뒤 배경을 눌러도 닫힌다. 버튼만으로 닫게 하면 폰에서 손가락이 멀다.
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 backdrop-blur-sm lg:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm lg:items-center"
       onClick={onClose}
       role="presentation"
     >
@@ -115,8 +115,8 @@ export default function InviteSheet({ tripId, onClose }: InviteSheetProps) {
                 className={[
                   "flex-1 rounded-xl border px-3 py-2.5 text-left transition",
                   role === r
-                    ? "border-ink bg-white"
-                    : "border-line bg-white/60 hover:border-brand-300",
+                    ? "border-ink bg-surface"
+                    : "border-line bg-surface/60 hover:border-brand-300",
                 ].join(" ")}
               >
                 <span className="block text-sm font-semibold text-ink">
@@ -138,7 +138,7 @@ export default function InviteSheet({ tripId, onClose }: InviteSheetProps) {
               onChange={(e) => setLabel(e.target.value)}
               placeholder="카톡방용"
               maxLength={200}
-              className="mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink placeholder:text-muted-soft"
+              className="mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted-soft"
             />
           </label>
           {inviteLabelTooLong(label) && (
@@ -159,8 +159,8 @@ export default function InviteSheet({ tripId, onClose }: InviteSheetProps) {
                   className={[
                     "flex-1 rounded-xl border px-3 py-2 text-sm transition",
                     expiresInDays === preset.days
-                      ? "border-ink bg-ink text-white"
-                      : "border-line bg-white text-muted hover:border-brand-300",
+                      ? "border-ink bg-ink text-paper"
+                      : "border-line bg-surface text-muted hover:border-brand-300",
                   ].join(" ")}
                 >
                   {preset.label}
@@ -173,14 +173,14 @@ export default function InviteSheet({ tripId, onClose }: InviteSheetProps) {
             type="button"
             onClick={() => issue({ role, label, expiresInDays })}
             disabled={busy}
-            className="mt-4 w-full rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:opacity-50"
+            className="mt-4 w-full rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-paper transition hover:bg-brand-600 disabled:opacity-50"
           >
             {busy ? "만드는 중…" : "링크 만들기"}
           </button>
         </fieldset>
 
         {problem && (
-          <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">
+          <p className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-400/15 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
             {problem}
           </p>
         )}

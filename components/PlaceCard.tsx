@@ -9,8 +9,8 @@ import { photoProxyPath } from "@/modules/recommendation/photo";
 import FeedbackButton from "./FeedbackButton";
 
 const BAND_STYLE = {
-  high: "bg-emerald-50 text-emerald-700",
-  mid: "bg-amber-50 text-amber-700",
+  high: "bg-emerald-50 dark:bg-emerald-400/15 text-emerald-700 dark:text-emerald-300",
+  mid: "bg-amber-50 dark:bg-amber-400/15 text-amber-700 dark:text-amber-300",
   low: "bg-paper-soft text-muted",
 } as const;
 
@@ -54,7 +54,7 @@ export default function PlaceCard({
       onMouseEnter={() => onHover?.(place.placeId)}
       onMouseLeave={() => onHover?.(null)}
       className={
-        "group overflow-hidden rounded-2xl border bg-white transition-all " +
+        "group overflow-hidden rounded-2xl border bg-surface transition-all " +
         (highlighted
           ? "border-brand-400 shadow-lift"
           : "border-line shadow-soft hover:border-brand-200")
@@ -81,7 +81,7 @@ export default function PlaceCard({
             {meta.emoji}
           </span>
         )}
-        <span className="absolute left-3 top-3 rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-semibold text-ink-soft shadow-soft backdrop-blur-sm">
+        <span className="absolute left-3 top-3 rounded-full bg-surface/85 px-2 py-0.5 text-[11px] font-semibold text-ink-soft shadow-soft backdrop-blur-sm">
           {meta.labelKo}
         </span>
       </div>

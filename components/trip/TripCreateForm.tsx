@@ -132,7 +132,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
 
         <div className="gap-5 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
           {/* 입력 카드 */}
-          <div className="rounded-2xl border border-line bg-white p-5 shadow-soft">
+          <div className="rounded-2xl border border-line bg-surface p-5 shadow-soft">
             {/* 1. 여행지 */}
             <AddressSearch
               label="여행지"
@@ -168,7 +168,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
                     patch({ startDate, endDate });
                   }}
                   aria-label="시작일"
-                  className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-400"
+                  className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-400"
                 />
                 <span className="shrink-0 text-muted-soft">~</span>
                 <input
@@ -177,7 +177,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
                   min={draft.startDate || undefined}
                   onChange={(e) => patch({ endDate: e.target.value })}
                   aria-label="종료일"
-                  className="w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-400"
+                  className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-400"
                 />
               </div>
               {duration && (
@@ -201,7 +201,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
                   setTitleTouched(true);
                   patch({ title: e.target.value });
                 }}
-                className="mt-1.5 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink outline-none placeholder:text-muted-soft focus:border-brand-400"
+                className="mt-1.5 w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none placeholder:text-muted-soft focus:border-brand-400"
               />
               {!titleTouched && suggested && (
                 <p className="mt-1.5 text-xs text-muted-soft">
@@ -212,7 +212,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
 
             {/* 오류 */}
             {submitted && errors.length > 0 && (
-              <ul className="mt-4 space-y-1 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">
+              <ul className="mt-4 space-y-1 rounded-xl bg-amber-50 dark:bg-amber-400/15 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
                 {errors.map((err) => (
                   <li key={err}>• {err}</li>
                 ))}
@@ -226,7 +226,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
                 type="button"
                 onClick={handleSubmit}
                 disabled={submitted && !ready}
-                className="w-full rounded-xl bg-ink px-4 py-3.5 text-sm font-semibold text-white transition hover:bg-brand-600 disabled:opacity-40"
+                className="w-full rounded-xl bg-ink px-4 py-3.5 text-sm font-semibold text-paper transition hover:bg-brand-600 disabled:opacity-40"
               >
                 {isEditing ? "수정 반영하기" : "다음 — 일정표 만들기 →"}
               </button>

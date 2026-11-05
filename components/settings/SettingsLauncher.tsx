@@ -27,7 +27,7 @@ export default function SettingsLauncher({
       aria-label="API 키 설정 열기"
       // 폰에서는 글자를 떼고 44px 원형으로 — 390px 화면에서 "🔑 API 키"는
       //   아래에 붙는 버튼 바와 층이 겹칠 만큼 넓다.
-      className="fixed bottom-5 right-5 z-50 grid h-12 w-12 place-items-center rounded-full border border-line bg-white/95 text-sm font-medium text-ink-soft shadow-lift backdrop-blur transition hover:border-brand-300 hover:text-ink sm:flex sm:h-auto sm:w-auto sm:items-center sm:gap-2 sm:px-4 sm:py-2.5"
+      className="fixed bottom-5 right-5 z-50 grid h-12 w-12 place-items-center rounded-full border border-line bg-surface/95 text-sm font-medium text-ink-soft shadow-lift backdrop-blur transition hover:border-brand-300 hover:text-ink sm:flex sm:h-auto sm:w-auto sm:items-center sm:gap-2 sm:px-4 sm:py-2.5"
     >
       <span aria-hidden>🔑</span>
       <span className="hidden sm:inline">API 키</span>

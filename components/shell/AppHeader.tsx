@@ -120,7 +120,8 @@ export default function AppHeader({
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 pr-1">
+        {/* 오른쪽 위에는 테마 토글(고정)이 떠 있다 — 그 자리를 비워 둔다 */}
+        <div className="flex shrink-0 items-center gap-1 pr-12">
           {step && (
             <span className="rounded-full bg-paper-soft px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted">
               {step.current}/{step.total}

@@ -22,7 +22,7 @@ export interface MemberRowProps {
 const TONE: Record<TripMember["role"], string> = {
   owner: "border-line bg-paper-soft text-muted",
   editor: "border-brand-200 bg-brand-50 text-brand-700",
-  viewer: "border-amber-200 bg-amber-50 text-amber-800",
+  viewer: "border-amber-200 dark:border-amber-400/30 bg-amber-50 dark:bg-amber-400/15 text-amber-800 dark:text-amber-300",
 };
 
 /** 참여일 — "11월 2일". 연도는 뺀다(여행 기간과 같은 해인 게 보통이다). */
@@ -56,7 +56,7 @@ export default function MemberRow({
         aria-hidden
         className={[
           "grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold",
-          isMe ? "bg-ink text-white" : "bg-paper-soft text-muted",
+          isMe ? "bg-ink text-paper" : "bg-paper-soft text-muted",
         ].join(" ")}
       >
         {Array.from(member.displayName)[0] ?? "?"}
@@ -66,7 +66,7 @@ export default function MemberRow({
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink">
           {member.displayName}
           {isMe && (
-            <span className="shrink-0 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-medium text-white">
+            <span className="shrink-0 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-medium text-paper">
               {SELF_LABEL}
             </span>
           )}

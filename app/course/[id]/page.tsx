@@ -122,7 +122,7 @@ export default async function SharedCoursePage({
   if (envError) {
     return (
       <main className="mx-auto max-w-md p-8 text-center">
-        <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-700">
+        <p className="rounded-xl bg-amber-50 dark:bg-amber-400/15 px-4 py-3 text-sm text-amber-700 dark:text-amber-300">
           코스를 불러올 수 없습니다. 서버 환경설정(Supabase)을 확인해주세요.
         </p>
       </main>

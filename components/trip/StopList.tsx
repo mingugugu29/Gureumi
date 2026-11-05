@@ -6,16 +6,24 @@
 //   모바일 터치에서는 HTML5 DnD가 동작하지 않으므로 ▲▼ 버튼을 함께 둔다.
 //   이 버튼은 접근성(키보드 사용자)에도 필요하므로 모바일 대응만을 위한 군더더기가 아니다.
 import { useState } from "react";
-import type { ActorRef, LatLng, Stop, TripMember, TripRole } from "@/types";
-import { routeLegs } from "@/modules/trip/route";
+import type { ActorRef, Stop, TripMember, TripRole } from "@/types";
+import type { RouteLeg } from "@/modules/trip/route";
+import { formatDistance, formatDuration, travelModeSpec } from "@/modules/trip/travel";
 import { sortStops } from "@/modules/trip/reorder";
 import { dayColor } from "@/modules/map/tripMarkers";
 import { can, denialReason } from "@/modules/party/permissions";
 import { hasVoted, stopVoterText, voteCount } from "@/modules/party/votes";
 
 export interface StopListProps {
-  base: LatLng;
   stops: Stop[];
+  /**
+   * 카드 사이에 끼울 구간 값(숙소→1, 1→2 …). 순서는 정렬된 방문지와 맞아야 한다.
+   *
+   * 여기서 계산하지 않고 **받는** 이유: 실제 이동시간은 Day당 1콜로 받아 와
+   *   추정치를 덮는 값이라(V6-a), 그 합성은 Day 를 다 아는 편집기에서만 할 수 있다.
+   *   목록은 받은 값을 그리기만 한다.
+   */
+  legs: readonly RouteLeg[];
   /** 번호 핀 색 기준이 되는 Day 번호. */
   dayIndex: number;
   /** 보는 사람의 권한. 버튼 노출·활성 여부가 여기서 갈린다. */
@@ -37,6 +45,14 @@ export interface StopListProps {
   onVote: (stopId: string) => void;
   onDelete: (stopId: string) => void;
   onHighlight: (stopId: string | null) => void;
+  /**
+   * 카드의 **이름 쪽**을 눌렀을 때 — 상세 시트를 연다. (V6-b)
+   *
+   * 카드 전체를 누르게 하지 않은 이유: 카드 안에는 이미 누를 것이 넷이다
+   *   (투표·▲·▼·삭제). 전체를 버튼으로 만들면 그 넷을 누를 때마다 상세가 같이 열리거나,
+   *   막으려고 stopPropagation 을 네 군데 뿌리게 된다. 이름 쪽만 버튼인 게 덜 깨진다.
+   */
+  onOpenDetail: (stopId: string) => void;
 }
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -48,8 +64,8 @@ const CATEGORY_LABEL: Record<string, string> = {
 };
 
 export default function StopList({
-  base,
   stops,
+  legs,
   dayIndex,
   role,
   me,
@@ -61,12 +77,12 @@ export default function StopList({
   onVote,
   onDelete,
   onHighlight,
+  onOpenDetail,
 }: StopListProps) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
 
   const sorted = sortStops(stops);
-  const legs = routeLegs(stops, base);
   const color = dayColor(dayIndex);
 
   // 권한 판정은 modules/party/permissions 한 곳에서만 한다.
@@ -79,10 +95,10 @@ export default function StopList({
 
   /** 지도의 숙소 마커와 같은 모양을 목록에서도 한 번 더 보여준다. */
   const baseRow = showBase ? (
-    <li className="mb-1 flex items-center gap-3 rounded-xl border border-ink/15 bg-ink px-3 py-2.5 text-white">
+    <li className="mb-1 flex items-center gap-3 rounded-xl border border-ink/15 bg-ink px-3 py-2.5 text-paper">
       <span
         aria-hidden
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 text-sm"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper/15 text-sm"
       >
         🏠
       </span>
@@ -90,7 +106,7 @@ export default function StopList({
         <p className="truncate text-sm font-semibold">
           {baseLabel?.trim() || "숙소"}
         </p>
-        <p className="text-xs text-white/60">여기서 출발해요</p>
+        <p className="text-xs text-paper/60">여기서 출발해요</p>
       </div>
     </li>
   ) : null;
@@ -136,8 +152,23 @@ export default function StopList({
                 <span className="text-muted-soft">↓</span>
                 <span>
                   {leg.fromStopId === null ? "숙소에서 " : ""}
-                  도보 약 {leg.walkMinutes}분
-                  <span className="text-muted-soft"> · {leg.distanceM}m</span>
+                  <span aria-hidden>{travelModeSpec(leg.mode).emoji}</span>{" "}
+                  {travelModeSpec(leg.mode).label} {formatDuration(leg.minutes)}
+                  <span className="text-muted-soft">
+                    {" "}
+                    · {formatDistance(leg.distanceM)}
+                  </span>
+                  {/* 추정치를 실측처럼 적지 않는다 — 어느 쪽인지 화면이 먼저 말한다.
+                      실제 경로일 때는 아무 말도 붙이지 않는다(그게 기본이어야 하므로). */}
+                  {leg.source === "estimate" && (
+                    <span
+                      className="text-muted-soft"
+                      title="직선거리로 어림한 값입니다. 경로 키를 넣으면 실제 경로로 바뀝니다."
+                    >
+                      {" "}
+                      · 추정
+                    </span>
+                  )}
                 </span>
               </div>
             )}
@@ -165,7 +196,7 @@ export default function StopList({
               onMouseEnter={() => onHighlight(stop.id)}
               onMouseLeave={() => onHighlight(null)}
               className={[
-                "flex items-center gap-2 rounded-xl border bg-white p-3 transition sm:gap-3",
+                "flex items-center gap-2 rounded-xl border bg-surface p-3 transition sm:gap-3",
                 isDragging ? "opacity-40" : "",
                 isHighlighted
                   ? "border-brand-400 shadow-lift"
@@ -182,7 +213,14 @@ export default function StopList({
                 {idx + 1}
               </span>
 
-              <div className="min-w-0 flex-1">
+              {/* 이름 쪽 = 상세 시트를 여는 버튼. 텍스트 정렬을 왼쪽으로 못박는 이유는
+                  button 의 기본값이 가운데라, 이름이 짧은 카드만 가운데로 튀기 때문이다. */}
+              <button
+                type="button"
+                onClick={() => onOpenDetail(stop.id)}
+                className="min-w-0 flex-1 cursor-pointer text-left"
+                aria-label={`${stop.place.name ?? "이 장소"} 자세히 보기`}
+              >
                 <p className="truncate text-sm font-semibold text-ink">
                   {stop.place.name ?? "이름 없는 장소"}
                 </p>
@@ -207,7 +245,7 @@ export default function StopList({
                     👍 {voterText}
                   </p>
                 )}
-              </div>
+              </button>
 
               {/* 투표 — 보기 전용이면 숫자는 그대로 보여주되 누를 수 없다.
                   숨기지 않는 이유: 몇 명이 좋아하는지는 보기 전용도 알아야 한다. */}

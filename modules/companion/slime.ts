@@ -90,7 +90,9 @@ function mouth(mood: CompanionMood): string {
  */
 function hatMarkup(emoji: string): string {
   const safe = emoji.replace(/[&<>"']/g, "");
-  return `<text x="33" y="15.5" text-anchor="middle" font-size="15" transform="rotate(-12 33 10)">${safe}</text>`;
+  // 2026-11-13 오너: "머리에 쓰는 게 너무 작아" → 15 → 29. 머리 폭(약 40)의 3/4 쯤이라 "썼다"로 읽힌다.
+  //   글자 위쪽이 viewBox 밖(정수리 위)으로 나가므로 svg 를 overflow:visible 로 그린다(아래 slimeSvgMarkup).
+  return `<text x="33" y="20" text-anchor="middle" font-size="29" transform="rotate(-12 33 12)">${safe}</text>`;
 }
 
 /** 볼 — 젤리 속이 비쳐 보이는 정도로만. */
@@ -153,7 +155,7 @@ export function slimeSvgMarkup(options: SlimeOptions = {}): string {
   } = options;
 
   return [
-    `<svg viewBox="0 0 64 64"${className ? ` class="${className}"` : ""} role="img"${decorative ? ' aria-hidden="true"' : ""}>`,
+    `<svg viewBox="0 0 64 64"${className ? ` class="${className}"` : ""}${hat ? ' style="overflow:visible"' : ""} role="img"${decorative ? ' aria-hidden="true"' : ""}>`,
     `<defs><linearGradient id="gurumi-gel" x1="0" y1="0" x2="0" y2="1">`,
     `<stop offset="0%" stop-color="#C7A3F2"/><stop offset="62%" stop-color="#B583EC"/><stop offset="100%" stop-color="#9150D6"/>`,
     `</linearGradient></defs>`,

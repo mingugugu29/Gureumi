@@ -4,7 +4,7 @@
 //
 // 따로 떼어낸 이유는 InviteRow 와 같다 — 한 줄에 들어가는 정보(권한·활동량·나 표시)가
 //   늘어나는 자리라서, 시트 안에 두면 목록을 손볼 때마다 발급 폼까지 다시 읽어야 한다.
-import type { TripMember } from "@/types";
+import type { TripMember, TripRole } from "@/types";
 import { ROLE_LABEL } from "@/modules/party/permissions";
 import { SELF_LABEL } from "@/modules/party/votes";
 
@@ -16,6 +16,8 @@ export interface MemberRowProps {
   voteCount: number;
   /** 이 사람이 담은 방문지 수. */
   addedCount: number;
+  previewRole?: TripRole;
+  onRoleChange?: (role: "editor" | "viewer") => void;
 }
 
 /** 권한별 칩 색 — RoleBanner 와 같은 기준이다(제한이 있는 쪽을 눈에 띄게). */
@@ -38,7 +40,10 @@ export default function MemberRow({
   isMe,
   voteCount,
   addedCount,
+  previewRole,
+  onRoleChange,
 }: MemberRowProps) {
+  const shownRole = previewRole ?? member.role;
   /**
    * 활동 요약. 아무것도 안 한 사람은 **빈 문구 대신 참여일**을 보여준다 —
    * "0곳 담음 · 0곳 투표"는 숫자만 늘고 뜻이 없다. 주최자가 알고 싶은 건
@@ -78,14 +83,21 @@ export default function MemberRow({
         </p>
       </div>
 
-      <span
-        className={[
-          "shrink-0 rounded-full border px-2 py-0.5 text-xs",
-          TONE[member.role],
-        ].join(" ")}
-      >
-        {ROLE_LABEL[member.role]}
-      </span>
+      {onRoleChange ? (
+        <select
+          aria-label={`${member.displayName} 권한 미리보기`}
+          value={shownRole}
+          onChange={(event) => onRoleChange(event.target.value as "editor" | "viewer")}
+          className={["shrink-0 rounded-full border px-2 py-1 text-xs", TONE[shownRole]].join(" ")}
+        >
+          <option value="editor">편집 가능</option>
+          <option value="viewer">보기 전용</option>
+        </select>
+      ) : (
+        <span className={["shrink-0 rounded-full border px-2 py-0.5 text-xs", TONE[shownRole]].join(" ")}>
+          {ROLE_LABEL[shownRole]}
+        </span>
+      )}
     </li>
   );
 }

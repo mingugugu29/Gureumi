@@ -10,7 +10,7 @@
 //    누군지는 권한이 아니라 화면의 일부다(members 라우트 주석). 보기 전용이
 //    "이 여행에 내가 혼자 있나?" 하고 헷갈리면 안 된다.
 import { useEffect, useState } from "react";
-import type { ActorRef, Stop } from "@/types";
+import type { ActorRef, Stop, TripRole } from "@/types";
 import { sameActor } from "@/modules/party/identity";
 import { useMembers } from "@/modules/party/useMembers";
 import { addedByMember, votesByMember } from "@/modules/party/votes";
@@ -18,6 +18,7 @@ import MemberRow from "./MemberRow";
 
 export interface MemberSheetProps {
   tripId: string;
+  role: TripRole;
   /**
    * 여행 전체의 방문지 — 사람별 "몇 곳 담음 / 몇 곳 투표"를 세는 재료.
    * 서버에 집계를 또 물어보지 않는 이유: 편집기가 이미 다 들고 있고, 목업에서는
@@ -31,6 +32,7 @@ export interface MemberSheetProps {
 
 export default function MemberSheet({
   tripId,
+  role,
   stops,
   onLeave,
   onClose,
@@ -38,6 +40,24 @@ export default function MemberSheet({
   const { members, me, loading, busy, problem, leave } = useMembers(tripId);
   /** 나가기를 되묻는 중인지. `confirm()` 은 쓰지 않는다 — 이유는 아래 주석. */
   const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const [previewRoles, setPreviewRoles] = useState<Record<string, TripRole>>({});
+
+  useEffect(() => {
+    try {
+      const stored = JSON.parse(localStorage.getItem(`gurumi:roles:${tripId}`) ?? "{}");
+      if (stored && typeof stored === "object" && !Array.isArray(stored)) {
+        setPreviewRoles(Object.fromEntries(Object.entries(stored).filter(([, role]) => role === "editor" || role === "viewer")) as Record<string, TripRole>);
+      }
+    } catch {
+      setPreviewRoles({});
+    }
+  }, [tripId]);
+
+  function changePreviewRole(memberId: string, role: "editor" | "viewer") {
+    const next = { ...previewRoles, [memberId]: role };
+    setPreviewRoles(next);
+    try { localStorage.setItem(`gurumi:roles:${tripId}`, JSON.stringify(next)); } catch { /* 저장이 막혀도 현재 화면에서는 바꿀 수 있다. */ }
+  }
 
   // Esc 로 닫는다 (InviteSheet 와 같은 이유 — 일정으로 돌아가고 싶은 게 가장 흔하다)
   useEffect(() => {
@@ -93,6 +113,10 @@ export default function MemberSheet({
           </button>
         </header>
 
+        {role === "owner" && members.length > 0 && (
+          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">권한 미리보기 · 선택은 이 브라우저의 표시만 바꿉니다. 실제 일행 권한은 바뀌지 않아요.</p>
+        )}
+
         {loading ? (
           <p className="mt-4 text-xs text-muted-soft">불러오는 중…</p>
         ) : members.length === 0 ? (
@@ -108,6 +132,8 @@ export default function MemberSheet({
                 isMe={sameActor(member.actor, me?.actor ?? null)}
                 voteCount={votesByMember(stops, member)}
                 addedCount={addedByMember(stops, member)}
+                previewRole={previewRoles[member.id]}
+                onRoleChange={role === "owner" && member.role !== "owner" ? (nextRole) => changePreviewRole(member.id, nextRole) : undefined}
               />
             ))}
           </ul>

@@ -13,6 +13,8 @@ export const metadata: Metadata = {
   // 화면마다 제목을 주고, 안 주면 앱 이름만 뜬다. 이름의 출처는 `modules/brand.ts` 하나다.
   title: { default: APP_NAME, template: `%s — ${APP_NAME}` },
   description: APP_DESCRIPTION,
+  // 아이폰 "홈 화면에 추가" 시 주소창 없이 앱처럼 열리고, 이름이 구르미로 붙는다.
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "default" },
 };
 
 /**
@@ -27,6 +29,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#efe7f3",
 };
 
 export default async function RootLayout({

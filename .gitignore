@@ -44,3 +44,7 @@ build.log
 # OMC 운영 상태(세션·HUD 등) — 커밋할 내용이 아니다. 프로젝트 스킬만 예외.
 /.omc/
 !/.omc/skills/
+
+.vercel
+.env*
+!.env.example

@@ -1,0 +1,12 @@
+# Vercel 업로드 제외 — 키는 Vercel 환경변수로만 넣는다
+.env
+.env.local
+.env*.local
+.runtime-keys.json
+dev.log
+build.log
+.omc
+.next
+node_modules
+coverage
+*.tsbuildinfo

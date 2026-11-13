@@ -47,6 +47,13 @@ export interface GurumiStageProps {
    *   표식을 못 받는다(2026-11-05 실제로 당했다).
    */
   hop?: boolean;
+  /**
+   * 간식을 먹는 중(2026-11-13, 오너: "실제로 먹는 모션도"). 🍙 이 위에서 떨어져 입으로 들어가고,
+   *   구르미가 오물오물 씹으며 몸을 눌렀다 폈다 한다. 약 2.4초 — Companion 의 반응 시간과 같다.
+   */
+  eating?: boolean;
+  /** 구르미 옆에 떠 있는 여행지 아이템(이모지 하나). 없으면 안 띄운다. (2026-11-13) */
+  souvenir?: string | null;
   /** 크기는 **쓰는 쪽이 정한다**(카드와 표지가 다르다). */
   className?: string;
   /** 화면낭독기용 한 줄. 없으면 장식으로 둔다. */
@@ -121,6 +128,8 @@ export default function GurumiStage({
   orbHeight = 0.14,
   star = false,
   hop = false,
+  eating = false,
+  souvenir = null,
   className = "",
   label,
 }: GurumiStageProps) {
@@ -132,7 +141,7 @@ export default function GurumiStage({
       // 면도 테두리도 그림자도 없다. `overflow-hidden` 만 남는다 — 비가 옆으로 새지 않게.
       className={[
         "relative overflow-hidden",
-        hop ? "stage-hop" : "",
+        hop && !eating ? "stage-hop" : "",
         className,
       ].join(" ")}
     >
@@ -171,9 +180,26 @@ export default function GurumiStage({
           (그림자만 남으면 허공에 그림자가 떠 있는 꼴이 된다). */}
       <span
         aria-hidden
-        className="absolute inset-x-[16%] bottom-0 top-[24%] block [&>svg]:h-full [&>svg]:w-full"
-        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star }) }}
+        className={[
+          "absolute inset-x-[16%] bottom-0 top-[24%] block [&>svg]:h-full [&>svg]:w-full",
+          eating ? "stage-chomp" : "",
+        ].join(" ")}
+        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star, chewing: eating }) }}
       />
+
+      {/* 여행지 아이템 — 오른쪽 위에 둥실. 구르미 얼굴을 가리지 않는 자리다. */}
+      {souvenir && (
+        <span aria-hidden className="stage-souvenir absolute right-[2%] top-[30%] text-[0.95rem] leading-none drop-shadow-sm">
+          {souvenir}
+        </span>
+      )}
+
+      {/* 간식 — 오른쪽 위에서 포물선으로 떨어져 입(무대 기준 가로 51%·세로 75%)으로 들어간다 */}
+      {eating && (
+        <span aria-hidden className="stage-snack absolute left-[51%] top-[75%] text-[1.1rem] leading-none">
+          🍙
+        </span>
+      )}
 
       <style jsx>{`
         /* 젤리답게 눌렸다 퍼진다. 기준점이 **발밑**인 이유: 가운데를 기준으로 눌리면
@@ -274,6 +300,72 @@ export default function GurumiStage({
           }
         }
 
+        /* 아이템은 구르미와 박자를 달리해 천천히 뜬다 — 같이 뜨면 붙어 있는 장식처럼 보인다 */
+        .stage-souvenir {
+          animation: stage-souvenir 2.6s ease-in-out infinite;
+        }
+        @keyframes stage-souvenir {
+          0%,
+          100% {
+            transform: translateY(0) rotate(-6deg);
+          }
+          50% {
+            transform: translateY(-4px) rotate(6deg);
+          }
+        }
+
+        /* 🍙 이 날아와 입 속으로 사라진다. 기준점은 간식의 가운데. */
+        .stage-snack {
+          transform: translate(-50%, -50%);
+          animation: stage-snack 0.7s cubic-bezier(0.3, 0, 0.6, 1) forwards;
+        }
+        @keyframes stage-snack {
+          0% {
+            transform: translate(150%, -260%) rotate(-30deg) scale(1);
+            opacity: 0;
+          }
+          15% {
+            opacity: 1;
+          }
+          70% {
+            transform: translate(-50%, -60%) rotate(10deg) scale(0.9);
+            opacity: 1;
+          }
+          100% {
+            transform: translate(-50%, -50%) rotate(0deg) scale(0.15);
+            opacity: 0;
+          }
+        }
+
+        /* 삼킨 뒤 오물오물 — 몸은 발밑 기준으로 눌렸다 폈다, 입은 열렸다 닫혔다. */
+        .stage-chomp {
+          transform-origin: 50% 100%;
+          animation: stage-chomp 0.32s ease-in-out 0.6s 5;
+        }
+        @keyframes stage-chomp {
+          0%,
+          100% {
+            transform: scale(1, 1);
+          }
+          50% {
+            transform: scale(1.06, 0.93);
+          }
+        }
+        .stage-chomp :global(.slime-chew) {
+          transform-box: fill-box;
+          transform-origin: center;
+          animation: slime-chew 0.32s ease-in-out 0.6s 5;
+        }
+        @keyframes slime-chew {
+          0%,
+          100% {
+            transform: scaleY(1);
+          }
+          50% {
+            transform: scaleY(0.25);
+          }
+        }
+
         /* 움직임에 민감한 사용자에게는 내리지 않는다 (앱 전체 규칙) */
         @media (prefers-reduced-motion: reduce) {
           .stage-rain,
@@ -281,8 +373,16 @@ export default function GurumiStage({
             animation: none;
             opacity: 0.45;
           }
-          .stage-hop {
+          .stage-hop,
+          .stage-souvenir,
+          .stage-chomp,
+          .stage-chomp :global(.slime-chew) {
             animation: none;
+          }
+          /* 날아오는 움직임 없이 입 앞에 잠깐 보였다 사라진다 */
+          .stage-snack {
+            animation: none;
+            opacity: 0;
           }
         }
       `}</style>

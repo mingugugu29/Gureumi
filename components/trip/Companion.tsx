@@ -25,9 +25,12 @@
 //      해·구름·비만 공중에 떠 있고, 카드 안에 또 다른 상자가 생기지 않는다.
 import { useEffect, useRef, useState } from "react";
 import type { WeatherCondition } from "@/types";
-import type { CompanionMood, CompanionView } from "@/modules/companion/mood";
+import { POKE_LINES, pickLine, type CompanionMood, type CompanionView } from "@/modules/companion/mood";
 import { WEATHER_LABEL, weatherLayer } from "@/modules/companion/stage";
 import GurumiStage from "../companion/GurumiStage";
+import GurumiBagSheet from "../companion/GurumiBagSheet";
+import { floatingSouvenir, type Souvenir } from "@/modules/companion/souvenir";
+import { useGurumiBag } from "@/modules/companion/useGurumiBag";
 
 export interface CompanionProps {
   view: CompanionView;
@@ -45,6 +48,11 @@ export interface CompanionProps {
   foodAvailable?: boolean;
   fed?: boolean;
   onFeed?: () => void;
+  /**
+   * 이 여행의 지역 아이템(2026-11-13). 첫날부터(unlocked) 가방에 들어가고, 여행 중(travelling)엔 옆에 뜬다.
+   * tripKey 로 같은 여행을 두 번 세지 않는다.
+   */
+  souvenir?: { current: Souvenir; unlocked: boolean; travelling: boolean; tripKey: string };
 }
 
 export default function Companion({
@@ -56,8 +64,36 @@ export default function Companion({
   foodAvailable = false,
   fed = false,
   onFeed,
+  souvenir,
 }: CompanionProps) {
-  const [reaction, setReaction] = useState<"poke" | "clear" | "feed" | null>(null);
+  const { bag, ready, collect, wear } = useGurumiBag();
+  const [bagOpen, setBagOpen] = useState(false);
+  /** 방금 받은 아이템 — 말풍선으로 한 번 알려 준다. */
+  const [gotItem, setGotItem] = useState<Souvenir | null>(null);
+  const souvenirId = souvenir?.current.id;
+  const souvenirUnlocked = souvenir?.unlocked ?? false;
+  const souvenirTrip = souvenir?.tripKey;
+  useEffect(() => {
+    if (!ready || !souvenirUnlocked || !souvenirId || !souvenirTrip || !souvenir) return;
+    if (collect(souvenirId, souvenirTrip)) {
+      setGotItem(souvenir.current);
+      const t = setTimeout(() => setGotItem(null), 3200);
+      return () => clearTimeout(t);
+    }
+    // souvenir 객체는 매번 새로 만들어지므로 id·여행 키로만 다시 본다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, souvenirUnlocked, souvenirId, souvenirTrip, collect]);
+  const floating = floatingSouvenir(bag, souvenir?.current ?? null, souvenir?.travelling ?? false);
+  const [reaction, setReaction] = useState<"poke" | "clear" | "feed" | "fed" | null>(null);
+  /**
+   * 몇 번째 말을 보여줄지. 쓰다듬을 때마다 하나씩 넘어간다.
+   * 처음 값은 **마운트 뒤에** 무작위로 정한다 — 서버 렌더와 첫 화면이 같은 말이어야
+   * 하이드레이션이 어긋나지 않는다(서버는 늘 0번째를 그린다).
+   */
+  const [talk, setTalk] = useState(0);
+  useEffect(() => {
+    setTalk(Math.floor(Math.random() * 12));
+  }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gurumiButton = useRef<HTMLButtonElement>(null);
   const feedButton = useRef<HTMLButtonElement>(null);
@@ -70,17 +106,25 @@ export default function Companion({
   }, [reaction, foodAvailable]);
 
   function poke() {
+    setTalk((n) => n + 1);
     setReaction("poke");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => setReaction(null), 1600);
   }
 
+  /**
+   * 간식 주기 — 두 박자다(2026-11-13): ① 받아먹고 오물오물(2.2초) ② "맛있다!" 하며 폴짝(1.6초).
+   *   씹는 동안 말풍선도 "냠냠" 으로 맞춘다. 그림과 말이 따로 놀면 먹는 것처럼 안 보인다.
+   */
   function feed() {
     onFeed?.();
     gurumiButton.current?.focus();
     setReaction("feed");
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setReaction(null), 2400);
+    timer.current = setTimeout(() => {
+      setReaction("fed");
+      timer.current = setTimeout(() => setReaction(null), 1600);
+    }, 2200);
   }
 
   function clear() {
@@ -91,7 +135,7 @@ export default function Companion({
   }
 
   const mood: CompanionMood = reaction ? "delighted" : view.mood;
-  const line = reaction === "feed" ? "냠냠! 고마워 🍙" : reaction === "clear" ? "루트 클리어! 간식 주세요 🍙" : reaction === "poke" ? "헤헤, 간지러워" : view.line;
+  const line = reaction === "feed" ? "냠냠냠…" : reaction === "fed" ? "맛있다! 고마워 🍙" : reaction === "clear" ? "루트 클리어! 간식 주세요 🍙" : reaction === "poke" ? pickLine(POKE_LINES, talk) : gotItem ? `${gotItem.region} ${gotItem.name} 받았다! ${gotItem.emoji}` : pickLine(view.lines, talk);
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface/70 px-3 py-2.5 shadow-soft backdrop-blur">
@@ -109,7 +153,9 @@ export default function Companion({
           mood={mood}
           prop={view.prop}
           star
-          hop={mood === "delighted"}
+          hop={mood === "delighted" && reaction !== "feed"}
+          eating={reaction === "feed"}
+          souvenir={floating?.emoji ?? null}
           className="h-[4.5rem] w-[4.5rem]"
         />
       </button>
@@ -131,6 +177,14 @@ export default function Companion({
           🍙 간식 주기
         </button>
       )}
+      <button
+        type="button"
+        onClick={() => setBagOpen(true)}
+        className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
+      >
+        🎒 가방{floating ? ` · ${floating.emoji}` : ""}
+      </button>
+      {bagOpen && <GurumiBagSheet bag={bag} onWear={wear} onClose={() => setBagOpen(false)} />}
       {fed && <span className="shrink-0 text-xs font-semibold text-brand-700">🍙 구르미 배부름</span>}
 
       <style>{`

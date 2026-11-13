@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  POKE_LINES,
   companionView,
+  pickLine,
   dayDiff,
   todayLocal,
   type CompanionInput,
@@ -147,5 +149,54 @@ describe("todayLocal", () => {
 
   it("한 자리 월·일을 0으로 채운다", () => {
     expect(todayLocal(new Date(2026, 0, 5))).toBe("2026-01-05");
+  });
+});
+
+describe("companionView — 말 종류 (2026-11-13)", () => {
+  it("기분마다 말이 여러 개다", () => {
+    const inputs: CompanionInput[] = [
+      { ...base, justAdded: true },
+      { ...base, daysUntilStart: -10, daysSinceEnd: 3 },
+      { ...base, daysUntilStart: -1 },
+      { ...base, daysUntilStart: 3, condition: "rain" },
+      { ...base, daysUntilStart: 0 },
+      { ...base, daysUntilStart: 5 },
+      { ...base, stopCount: 0, condition: null },
+      { ...base, condition: "clear" },
+      { ...base, condition: null },
+    ];
+    for (const input of inputs) {
+      const v = companionView(input);
+      expect(v.lines.length).toBeGreaterThanOrEqual(3);
+      expect(v.line).toBe(v.lines[0]);
+      expect(new Set(v.lines).size).toBe(v.lines.length);
+    }
+  });
+
+  it("정보가 담긴 말은 어느 줄을 골라도 빠지지 않는다", () => {
+    expect(companionView({ ...base, daysUntilStart: 3, condition: "rain" }).lines.every((l) => l.includes("우산"))).toBe(true);
+    expect(companionView({ ...base, daysUntilStart: 3, condition: "snow" }).lines.every((l) => l.includes("장갑"))).toBe(true);
+    expect(companionView({ ...base, daysUntilStart: 5 }).lines.every((l) => l.includes("5"))).toBe(true);
+    expect(companionView({ ...base, daysUntilStart: 0 }).lines.every((l) => l.includes("오늘"))).toBe(true);
+    expect(companionView({ ...base, daysUntilStart: 1 }).lines.every((l) => l.includes("내일"))).toBe(true);
+  });
+
+  it("pickLine 은 넘치거나 음수여도 목록 안에서 고른다", () => {
+    const lines = ["a", "b", "c"];
+    expect(pickLine(lines, 0)).toBe("a");
+    expect(pickLine(lines, 4)).toBe("b");
+    expect(pickLine(lines, -1)).toBe("c");
+    expect(pickLine([], 3)).toBe("");
+    expect(POKE_LINES.length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("slimeSvgMarkup — 씹는 입 (2026-11-13)", () => {
+  it("draws a chewing mouth and happy eyes only while eating", async () => {
+    const { slimeSvgMarkup } = await import("@/modules/companion/slime");
+    const eating = slimeSvgMarkup({ mood: "sleepy", chewing: true });
+    expect(eating).toContain('class="slime-chew"');
+    expect(eating).toContain("M22 37q4-4 8 0"); // ^^ 눈
+    expect(slimeSvgMarkup({ mood: "sleepy" })).not.toContain("slime-chew");
   });
 });

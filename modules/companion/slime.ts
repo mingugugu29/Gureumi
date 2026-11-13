@@ -28,6 +28,11 @@ export interface SlimeOptions {
   decorative?: boolean;
   /** svg 요소에 붙일 class. */
   className?: string;
+  /**
+   * 오물오물 씹는 중(간식 먹기, 2026-11-13). 입이 동그랗게 열렸다 닫히고 눈은 ^^ 가 된다.
+   * 움직임은 무대(GurumiStage)의 CSS 가 `.slime-chew` 에 건다 — 움직임 줄이기 설정을 따르려고.
+   */
+  chewing?: boolean;
 }
 
 /**
@@ -60,6 +65,9 @@ function eyes(mood: CompanionMood): string {
   // 평소 눈 — 까만 알 + 반짝이. 반짝이는 흰색 고정이다(배경이 뭐든 눈빛은 밝아야 한다).
   return `<g style="fill:rgb(var(--ink))"><ellipse cx="26" cy="37" rx="2.8" ry="3.4"/><ellipse cx="40" cy="37" rx="2.8" ry="3.4"/></g><circle cx="27.1" cy="35.5" r="1" fill="#FFFFFF"/><circle cx="41.1" cy="35.5" r="1" fill="#FFFFFF"/>`;
 }
+
+/** 씹는 입 — 동그란 입 하나. 위아래로 열렸다 닫히는 건 CSS(`.slime-chew`)가 한다. */
+const CHEW_MOUTH = `<ellipse class="slime-chew" cx="33" cy="45" rx="3" ry="2.4" style="fill:rgb(var(--ink))"/>`;
 
 function mouth(mood: CompanionMood): string {
   const d =
@@ -126,6 +134,7 @@ export function slimeSvgMarkup(options: SlimeOptions = {}): string {
     star = true,
     decorative = true,
     className = "",
+    chewing = false,
   } = options;
 
   return [
@@ -144,8 +153,8 @@ export function slimeSvgMarkup(options: SlimeOptions = {}): string {
     CHEEKS,
     // 선글라스를 썼으면 눈은 **그리지 않는다.** 밑에 깔아 두면 짙은 알 뒤로
     //   눈동자가 비쳐서 번져 보인다 — 안 보일 걸 그리면 흐려질 뿐이다.
-    prop === "sunglasses" ? SUNGLASSES : eyes(mood),
-    mouth(mood),
+    prop === "sunglasses" ? SUNGLASSES : eyes(chewing ? "delighted" : mood),
+    chewing ? CHEW_MOUTH : mouth(mood),
     // 목도리는 몸·얼굴보다 앞이다 — 두르는 물건이라 뒤에 두면 몸에 먹힌다.
     prop === "scarf" ? SCARF : "",
     mood === "sleepy" ? SLEEP_Z : "",

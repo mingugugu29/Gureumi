@@ -65,6 +65,9 @@ import StopSearchSheet from "./StopSearchSheet";
 import TravelModeToggle from "./TravelModeToggle";
 import Companion from "./Companion";
 import TravelJournal from "./TravelJournal";
+import TripComments from "../party/TripComments";
+import { isTravelling, souvenirFor, souvenirTripKey, souvenirUnlocked } from "@/modules/companion/souvenir";
+import { stopFromImported, type ImportablePlace } from "@/modules/trip/importPlaces";
 import SaveTripControl from "./SaveTripControl";
 import { applyIdMap, type SaveResponse } from "@/modules/trip/tripRows";
 import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
@@ -115,8 +118,9 @@ export interface RouteEditorProps {
    */
   saved?: { id: string; updatedAt: string } | null;
   /**
-   * 일행·초대 목업(V5, 메모리 저장소)을 보여줄지. 저장한 여행에서는 끈다 —
-   *   목업 초대 링크로 들어온 사람은 이 여행이 아니라 빈 목업을 보게 된다.
+   * 일행·초대를 **메모리 목업**(V5)으로 돌리는 여행인가(샘플·초안).
+   * 저장한 여행(`saved`)은 2026-11-13 부터 Supabase 로 일행·초대·코멘트가 돈다(0006) —
+   *   그래서 일행 UI 는 `partyMock || saved` 일 때 보인다.
    */
   partyMock?: boolean;
 }
@@ -141,6 +145,10 @@ export default function RouteEditor({
   //   hydration 경고가 안 나므로 useState 초기값이 아니라 effect 에서 읽는다.
   const noteStorageKey = noteStorageKeyFor(recordKey);
   const localNotes = !saved;
+  /** 일행·초대 UI 를 켤지. 목업 여행이거나, 실DB 에 저장한 여행이면 켠다. */
+  const partyOn = partyMock || Boolean(saved);
+  /** 일행 코멘트 — 저장한 여행과 샘플 여행에서만. 초안(trip_draft)은 모든 초안이 한 칸을 나눠 써서 뺀다. */
+  const commentsOn = Boolean(saved) || (partyMock && trip.id !== "trip_draft");
   useEffect(() => {
     if (!localNotes) return; // 저장한 여행은 메모가 DB 에 있다
     let raw: string | null;
@@ -309,6 +317,22 @@ export default function RouteEditor({
     });
   }, [trip.startDate, trip.endDate, sceneCondition, allStops.length, justAdded]);
 
+  /** 이 여행의 지역 아이템(구르미 가방). 지역은 기준 위치 좌표로 정한다. */
+  const souvenirInfo = useMemo(() => {
+    const today = todayLocal();
+    const until = dayDiff(today, trip.startDate);
+    const afterEnd = dayDiff(trip.endDate, today);
+    return {
+      current: souvenirFor(trip.base),
+      unlocked: souvenirUnlocked(until),
+      travelling: isTravelling(until, afterEnd),
+      // 같은 여행을 두 번 세지 않는 키 = **출발일**(지역별로 따로 센다).
+      //   기록 키·저장 id 로 세면 저장하는 순간(초안 키 → uuid)이나 제목을 고칠 때 같은 여행이 ×2 가 된다(Codex 검증).
+      //   출발일은 저장·제목 변경에도 그대로이고, 같은 지역에 같은 날 떠나는 여행은 사실상 같은 여행이다.
+      tripKey: souvenirTripKey(`start:${trip.startDate}`),
+    };
+  }, [trip.startDate, trip.endDate, trip.base]);
+
   /** "여행지·날짜 수정"으로 표지에 되돌릴 현재 값. */
   const editQuery = useMemo(
     () =>
@@ -459,6 +483,21 @@ export default function RouteEditor({
     setAddedAt(Date.now());
   }
 
+  /** 저장한 다른 여행에서 가져온 장소 담기. 시트는 닫지 않는다(여러 곳을 연달아 담는다). */
+  function handleImport(dayId: string, place: ImportablePlace) {
+    if (!can(role, "stop:add")) return;
+    // 연달아 누르면 화면이 새로 그려지기 전에 두 번 올 수 있다 → **최신 상태 위에서** 보고,
+    //   그 Day 에 이미 있는 장소면 담지 않는다(가져오기는 같은 곳을 두 번 담을 이유가 없다).
+    setTrip((prev) => ({
+      ...prev,
+      days: prev.days.map((d) => {
+        if (d.id !== dayId || d.stops.some((s) => s.place.placeId === place.placeId)) return d;
+        return { ...d, stops: [...d.stops, stopFromImported({ dayId, sortKey: nextSortKey(d.stops), place, addedBy: me })] };
+      }),
+    }));
+    setAddedAt(Date.now());
+  }
+
   if (trip.days.length === 0) return null;
 
   /**
@@ -536,7 +575,7 @@ export default function RouteEditor({
               />
               {/* 일행 목록 — 권한을 보지 않는다. 같이 짜는 사람이 누군지는
                   권한이 아니라 화면의 일부다(members 라우트 주석). */}
-              {partyMock && (
+              {partyOn && (
                 <button
                   type="button"
                   onClick={() => setMembersOpen(true)}
@@ -546,7 +585,7 @@ export default function RouteEditor({
                 </button>
               )}
               {/* 초대 링크 관리는 주최자만 — 일행이 또 다른 일행을 부를 수 없다 */}
-              {partyMock && can(role, "invite:manage") && (
+              {partyOn && can(role, "invite:manage") && (
                 <button
                   type="button"
                   onClick={() => setInviteOpen(true)}
@@ -629,6 +668,7 @@ export default function RouteEditor({
             onFeed={() => {
               if (gameDay) setFedDays((days) => [...days, gameDay.id]);
             }}
+            souvenir={souvenirInfo}
           />
           {gameDay && gameDay.stops.length < 2 && can(role, "stop:vote") && (
             <p className="mt-2 text-center text-xs text-muted">방문지 2곳을 담으면 루트를 클리어할 수 있어요.</p>
@@ -645,6 +685,7 @@ export default function RouteEditor({
             author={displayName ?? (role === "owner" ? "주최자" : "나")}
             canWrite={can(role, "stop:note")}
           />
+          {commentsOn && <TripComments tripId={trip.id} />}
 
           {weather.problem && (
             <p className="mt-2 text-xs text-muted-soft">
@@ -777,9 +818,11 @@ export default function RouteEditor({
             </div>
           </div>
 
-          <p className="mt-6 text-center text-xs text-muted-soft">
-            ⚠️ 지금은 목업 데이터입니다. 새로고침하면 처음 상태로 돌아갑니다. (V4에서 저장 연결)
-          </p>
+          {!saved && (
+            <p className="mt-6 text-center text-xs text-muted-soft">
+              ⚠️ 저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다.
+            </p>
+          )}
         </div>
       </PageShell>
 
@@ -787,17 +830,18 @@ export default function RouteEditor({
           화면 기준이 아니라 그 상자 기준이 돼서 시트가 비뚤게 뜬다(WeatherScene 과 같은 이유).
           권한을 한 번 더 보는 이유: 열어 두고 권한이 바뀌는 경로(V4의 서버 응답 재적용)가
           생겼을 때 여기가 마지막 방어선이다. */}
-      {partyMock && inviteOpen && can(role, "invite:manage") && (
+      {partyOn && inviteOpen && can(role, "invite:manage") && (
         <InviteSheet tripId={trip.id} onClose={() => setInviteOpen(false)} />
       )}
 
       {/* 일행 목록도 같은 이유로 셸 밖이다. 권한은 보지 않는다(모두 볼 수 있다).
           나간 뒤에는 홈으로 보낸다 — 방금 신원을 버린 사람에게 편집기를 계속
           보여주면 그 화면은 이미 남의 여행이다. */}
-      {partyMock && membersOpen && (
+      {partyOn && membersOpen && (
         <MemberSheet
           tripId={trip.id}
           role={role}
+          rolePreviewOn={!saved}
           stops={allStops}
           onLeave={(path) => {
             setMembersOpen(false);
@@ -841,6 +885,11 @@ export default function RouteEditor({
             trip.days.find((d) => d.id === searchDayId)?.dayIndex ?? 1
           }
           onPick={(selection) => handleAddSearched(searchDayId, selection)}
+          importFrom={{
+            currentTripId: saved?.id ?? trip.id,
+            existingPlaceIds: new Set(trip.days.find((d) => d.id === searchDayId)?.stops.map((s) => s.place.placeId) ?? []),
+            onImport: (place) => handleImport(searchDayId, place),
+          }}
           onClose={() => setSearchDayId(null)}
         />
       )}

@@ -31,8 +31,14 @@ export type CompanionMood =
 
 export interface CompanionView {
   mood: CompanionMood;
-  /** 말풍선 한 줄. 캐릭터가 하는 말이라 짧고 반말이다. */
+  /** 말풍선 한 줄. 캐릭터가 하는 말이라 짧고 반말이다. `lines[0]` 과 같다. */
   line: string;
+  /**
+   * 이 기분에서 할 수 있는 말 전부(2026-11-13, 오너: "말의 종류가 더 많아졌으면").
+   * 화면이 돌아가며 고른다. **정보가 담긴 말(우산·N일 남음 등)은 어느 줄에도 빠지지 않는다** —
+   * 무슨 말을 고르든 쓸모가 같아야 해서다.
+   */
+  lines: string[];
   /**
    * 걸친 것. **기분이 아니라 날씨가 정한다**(`stage.ts` 의 `propFor`).
    *
@@ -59,6 +65,11 @@ export interface CompanionInput {
   justAdded: boolean;
 }
 
+/** 기분·말 묶음을 만든다. 첫 줄이 대표(line)다. */
+function say(mood: CompanionMood, lines: string[], prop: StageProp): CompanionView {
+  return { mood, line: lines[0], lines, prop };
+}
+
 /** 비·눈 계열인가. 우산을 꺼낼 날씨. */
 function isWet(c: WeatherCondition | null): boolean {
   return c === "rain" || c === "shower" || c === "sleet" || c === "snow";
@@ -80,57 +91,68 @@ export function companionView(input: CompanionInput): CompanionView {
 
   // ① 방금 담았다 — 사용자가 **방금 한 행동**에 대한 반응이 제일 먼저다.
   if (justAdded) {
-    return { mood: "delighted", line: "오, 여기 좋다!", prop };
+    return say("delighted", ["오, 여기 좋다!", "여기 꼭 가자!", "찜! 좋은 데 골랐네.", "벌써 기대된다!"], prop);
   }
 
   // ② 다녀왔다 — 지난 여행에는 설렐 것도 비를 걱정할 것도 없다.
   if (daysSinceEnd != null && daysSinceEnd > 0) {
-    return {
-      mood: "afterglow",
-      line: daysSinceEnd <= 7 ? "잘 다녀왔다. 또 가자." : "그때 좋았는데.",
+    return say(
+      "afterglow",
+      daysSinceEnd <= 7
+        ? ["잘 다녀왔다. 또 가자.", "아직 여행 기분이야.", "사진 다시 보고 있었어.", "다음엔 어디 갈까?"]
+        : ["그때 좋았는데.", "그 여행 또 생각난다.", "다음 여행은 언제야?", "추억은 여기 잘 있어."],
       prop,
-    };
+    );
   }
 
   // ③ 여행 중.
   if (daysUntilStart != null && daysUntilStart < 0) {
-    return {
-      mood: "travelling",
-      line: isWet(condition)
-        ? "비 와도 재밌다!"
+    return say(
+      "travelling",
+      isWet(condition)
+        ? ["비 와도 재밌다!", "우산 쓰고 다니자.", "실내 코스도 좋아!", "빗소리 좋다."]
         : condition === "clear"
-          ? "날 좋다. 많이 걷자."
-          : "오늘도 잘 다니자.",
+          ? ["날 좋다. 많이 걷자.", "사진 많이 찍자!", "햇빛 최고다.", "물 꼭 챙겨 마셔."]
+          : ["오늘도 잘 다니자.", "다음 장소 어디야?", "천천히 가도 돼.", "맛있는 거 먹자!"],
       prop,
-    };
+    );
   }
 
   // ④ 비·눈 예보 — 설렘보다 먼저 말해 줘야 쓸모가 있다(우산은 미리 챙겨야 하니까).
   if (isWet(condition)) {
-    return {
-      mood: "rainy",
-      line: condition === "snow" ? "그날 눈 온대. 장갑도." : "그날 비 온대. 우산 챙겨.",
+    return say(
+      "rainy",
+      condition === "snow"
+        ? ["그날 눈 온대. 장갑도.", "그날 눈 온대. 미끄러우니 장갑 챙겨.", "눈 예보야. 장갑이랑 따뜻한 옷!"]
+        : ["그날 비 온대. 우산 챙겨.", "비 예보야. 우산 잊지 마.", "그날 비 온대. 우산이랑 실내 코스도 생각해 둘까?"],
       prop,
-    };
+    );
   }
 
   // ⑤ 코앞.
   if (daysUntilStart != null && daysUntilStart <= 1) {
-    return {
-      mood: "packing",
-      line: daysUntilStart === 0 ? "오늘이다! 출발하자." : "내일이야. 짐 다 쌌어?",
+    return say(
+      "packing",
+      daysUntilStart === 0
+        ? ["오늘이다! 출발하자.", "오늘 출발! 두근두근.", "오늘이야! 충전기 챙겼어?"]
+        : ["내일이야. 짐 다 쌌어?", "내일 출발! 일찍 자자.", "내일이야. 신분증 챙겼지?"],
       prop,
-    };
+    );
   }
 
   // ⑥ 설렘 구간.
   if (daysUntilStart != null && daysUntilStart <= 7) {
-    return { mood: "excited", line: `${daysUntilStart}일 남았다. 설렌다.`, prop };
+    const n = daysUntilStart;
+    return say(
+      "excited",
+      [`${n}일 남았다. 설렌다.`, `${n}일만 기다리면 돼!`, `${n}일 남았어. 뭐 먹을지 정했어?`, `D-${n}. 날씨도 봐 두자.`],
+      prop,
+    );
   }
 
   // ⑦ 아직 아무것도 안 담았다 — 할 일을 알려 주는 게 낫다.
   if (stopCount === 0) {
-    return { mood: "curious", line: "어디부터 가 볼까?", prop };
+    return say("curious", ["어디부터 가 볼까?", "맛집부터 찾아볼까?", "가고 싶은 곳 하나 담아 줘!", "검색해서 담아 보자."], prop);
   }
 
   // ⑧ 맑은데 여행은 멀다 — 졸게 두기 아깝다. (2026-11-05)
@@ -138,18 +160,37 @@ export function companionView(input: CompanionInput): CompanionView {
   //    "내일이야, 짐 다 쌌어?" 를 밀어내면서까지 할 말은 아니라서 ⑤⑥ 뒤에 선다.
   //    (비가 ④ 인 것과 대비된다 — 우산은 미리 챙겨야 쓸모가 있다.)
   if (condition === "clear") {
-    return { mood: "sunny", line: "날씨 좋다. 어디든 가고 싶네.", prop };
+    return say("sunny", ["날씨 좋다. 어디든 가고 싶네.", "햇빛 좋다. 산책 가고 싶어.", "이런 날 여행 가면 딱인데.", "선글라스 잘 어울리지?"], prop);
   }
 
   // ⑨ 그 외 — 여행은 멀고 일정은 있다.
-  return {
-    mood: "sleepy",
-    line:
-      daysUntilStart == null
-        ? "천천히 골라도 돼."
-        : `${daysUntilStart}일 남았네. 조금 잘게…`,
+  return say(
+    "sleepy",
+    daysUntilStart == null
+      ? ["천천히 골라도 돼.", "생각나면 하나씩 담자.", "급할 거 없어.", "음… 졸리다."]
+      : [`${daysUntilStart}일 남았네. 조금 잘게…`, `${daysUntilStart}일 남았어. 꿈에서 미리 가 볼게.`, `${daysUntilStart}일 남았네. 천천히 짜자.`],
     prop,
-  };
+  );
+}
+
+/**
+ * 쓰다듬었을 때 하는 말. 누를 때마다 다음 줄로 넘어간다.
+ * 기분과 상관없는 반응이라 따로 둔다.
+ */
+export const POKE_LINES = [
+  "헤헤, 간지러워",
+  "또 만져? 좋아!",
+  "말랑말랑하지?",
+  "으쌰! 기운 난다.",
+  "나 여기 있어!",
+  "같이 가는 거지?",
+] as const;
+
+/** 목록에서 n 번째 말(넘치면 처음으로 돈다). 음수·소수도 안전하다. */
+export function pickLine(lines: readonly string[], n: number): string {
+  if (lines.length === 0) return "";
+  const i = ((Math.floor(n) % lines.length) + lines.length) % lines.length;
+  return lines[i];
 }
 
 const MS_PER_DAY = 86_400_000;

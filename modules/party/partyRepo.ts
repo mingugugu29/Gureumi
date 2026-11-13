@@ -11,6 +11,7 @@ import type { ActorRef, TripInvite, TripMember, TripRole } from "@/types";
 import * as mockInvites from "./inviteStore";
 import * as mockMembers from "./memberStore";
 import { MOCK_TRIP_TITLES } from "./mockTrips";
+import { MOCK_MEMBERS, mockTrip } from "@/modules/trip/mock";
 import type { StoredComment } from "./comments";
 import {
   dbDeleteComment,
@@ -138,8 +139,23 @@ export async function joinTrip(input: {
 // ── 코멘트 ────────────────────────────────────────────────────────
 // 샘플 여행에도 코멘트를 쓸 수 있게 메모리 목업을 둔다 — Supabase 없이 화면을 확인하려고.
 
+/**
+ * 샘플 여행에 미리 깔아 두는 코멘트(2026-11-13, 오너: "예시 데이터"). 일행 목업(MOCK_MEMBERS)이 쓴 것처럼.
+ * 비어 있으면 "코멘트가 이런 거구나"를 알 수 없어서 넣는다. 시각은 서버가 뜬 시점 기준으로 몇 시간 전.
+ */
+function sampleComments(now: number = Date.now()): StoredComment[] {
+  const tripId = mockTrip().id;
+  const [, minyoung, hyunwoo, sua] = MOCK_MEMBERS;
+  const ago = (h: number) => new Date(now - h * 3_600_000).toISOString();
+  return [
+    { id: "cmt_sample_1", tripId, author: minyoung.actor, body: "베테랑 칼국수 웨이팅 길대요! 11시 전에 가는 게 좋을 것 같아요 🍜", createdAt: ago(26) },
+    { id: "cmt_sample_2", tripId, author: hyunwoo.actor, body: "둘째 날 오목대는 해 질 때 가면 한옥마을 지붕이 다 보여요.\n사진 찍기 딱!", createdAt: ago(20) },
+    { id: "cmt_sample_3", tripId, author: sua.actor, body: "저는 보기 전용이지만 응원합니다 ㅎㅎ 남부시장 야시장도 꼭 가 보세요", createdAt: ago(3) },
+  ];
+}
+
 const BAG = globalThis as unknown as { __tripComments?: StoredComment[] };
-const mockComments: StoredComment[] = (BAG.__tripComments ??= []);
+const mockComments: StoredComment[] = (BAG.__tripComments ??= sampleComments());
 
 function fromRow(row: CommentRow): StoredComment {
   return {
@@ -190,6 +206,7 @@ export async function deleteComment(tripId: string, commentId: string): Promise<
 }
 
 /** 테스트용. */
-export function resetMockComments(): void {
+export function resetMockComments(withSamples = false): void {
   mockComments.length = 0;
+  if (withSamples) mockComments.push(...sampleComments());
 }

@@ -29,6 +29,8 @@ export interface StopSearchSheetProps {
     currentTripId: string;
     existingPlaceIds: ReadonlySet<string>;
     onImport: (place: ImportablePlace) => void;
+    /** 저장한 여행이 없을 때 예시 여행을 보여줄지(샘플·초안 편집기에서만). */
+    samples?: boolean;
   };
   onClose: () => void;
 }
@@ -131,6 +133,7 @@ export default function StopSearchSheet({
             dayIndex={dayIndex}
             existingPlaceIds={importFrom.existingPlaceIds}
             onImport={importFrom.onImport}
+            samples={importFrom.samples}
           />
         ) : (
         <>

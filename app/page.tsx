@@ -82,17 +82,8 @@ export default function CoverPage() {
           </Link>
         </p>
 
-        {/* v1 로 가는 길. 표지에서 제일 작지만 **숨기지는 않는다** — 아직 동작하는
-            기능이고, 주소를 직접 쳐야만 갈 수 있으면 그건 길이 없는 것이다(§5). */}
-        <p className="mt-5 text-center text-xs text-muted/80">
-          하루짜리 데이트 코스를 찾고 있다면{" "}
-          <Link
-            href="/date-course"
-            className="font-medium text-muted underline-offset-4 transition hover:text-ink hover:underline"
-          >
-            ✨ 무드로 추천받기
-          </Link>
-        </p>
+        {/* 2026-11-13 오너: 표지 맨 아래 "무드로 추천받기"(v1 데이트 코스 입구)는 뺀다.
+            /date-course 페이지 자체는 남아 있다 — 주소로는 여전히 열린다. */}
       </div>
     </main>
   );

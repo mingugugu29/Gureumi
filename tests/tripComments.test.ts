@@ -144,3 +144,16 @@ describe("partyRepo routing", () => {
     expect(calls.find((c) => c.op === "neq")?.args).toEqual(["role", "owner"]);
   });
 });
+
+describe("sample comments", () => {
+  it("seed the sample trip with comments from its mock members", async () => {
+    repo.resetMockComments(true);
+    const sample = mockTrip().id;
+    const { listMembers } = await import("@/modules/party/memberStore");
+    const views = toCommentViews(await repo.listComments(sample, 100), listMembers(sample), me, "owner");
+    expect(views.length).toBeGreaterThanOrEqual(3);
+    expect(views.map((v) => v.authorName)).toEqual(expect.arrayContaining(["민영", "현우"]));
+    expect(views.every((v) => v.canDelete)).toBe(true); // 주최자는 다 지울 수 있다
+    repo.resetMockComments();
+  });
+});

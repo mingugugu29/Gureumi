@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Category } from "@/types";
 import type { ImportableDay, ImportablePlace } from "@/modules/trip/importPlaces";
+import { SAMPLE_IMPORT_TRIPS } from "@/modules/trip/sampleTrips";
 
 const CATEGORY_EMOJI: Record<Category, string> = { restaurant: "🍽️", cafe: "☕", activity: "🎡", other: "📍" };
 
@@ -25,7 +26,20 @@ export interface ImportFromTripsProps {
   /** 지금 Day 에 이미 있는 장소 — "담음" 으로 보여준다. */
   existingPlaceIds: ReadonlySet<string>;
   onImport: (place: ImportablePlace) => void;
+  /**
+   * 저장한 여행이 없거나 저장소가 연결 안 됐을 때 **예시 여행**을 대신 보여줄지(샘플·초안 편집기에서만).
+   * 저장한 여행(실DB) 편집기에서는 false — 진짜 목록에 가짜를 섞지 않는다.
+   */
+  samples?: boolean;
 }
+
+const SAMPLE_SUMMARIES: TripSummary[] = SAMPLE_IMPORT_TRIPS.map((t) => ({
+  id: t.id,
+  title: t.title,
+  startDate: t.startDate,
+  endDate: t.endDate,
+  stopCount: t.days.reduce((n, d) => n + d.places.length, 0),
+}));
 
 async function errorFrom(res: Response): Promise<string> {
   try {
@@ -38,8 +52,10 @@ async function errorFrom(res: Response): Promise<string> {
   return `불러오지 못했어요 (${res.status})`;
 }
 
-export default function ImportFromTrips({ currentTripId, dayIndex, existingPlaceIds, onImport }: ImportFromTripsProps) {
+export default function ImportFromTrips({ currentTripId, dayIndex, existingPlaceIds, onImport, samples = false }: ImportFromTripsProps) {
   const [trips, setTrips] = useState<TripSummary[] | null>(null);
+  /** 예시 여행을 보여주는 중인가 — 목록 위에 "예시" 라고 밝힌다. */
+  const [sampleMode, setSampleMode] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [days, setDays] = useState<ImportableDay[] | null>(null);
@@ -58,15 +74,24 @@ export default function ImportFromTrips({ currentTripId, dayIndex, existingPlace
         const res = await fetch("/api/trips", { cache: "no-store" });
         if (!res.ok) throw new Error(await errorFrom(res));
         const json = (await res.json()) as { trips: TripSummary[] };
-        if (alive) setTrips(json.trips.filter((t) => t.id !== currentTripId && t.stopCount > 0));
+        const mine = json.trips.filter((t) => t.id !== currentTripId && t.stopCount > 0);
+        if (!alive) return;
+        if (mine.length === 0 && samples) {
+          setTrips(SAMPLE_SUMMARIES);
+          setSampleMode(true);
+        } else setTrips(mine);
       } catch (e) {
-        if (alive) setProblem(e instanceof Error ? e.message : "내 여행을 불러오지 못했어요");
+        if (!alive) return;
+        if (samples) {
+          setTrips(SAMPLE_SUMMARIES);
+          setSampleMode(true);
+        } else setProblem(e instanceof Error ? e.message : "내 여행을 불러오지 못했어요");
       }
     })();
     return () => {
       alive = false;
     };
-  }, [currentTripId]);
+  }, [currentTripId, samples]);
 
   async function open(id: string) {
     const mine = ++openSeq.current;
@@ -74,6 +99,12 @@ export default function ImportFromTrips({ currentTripId, dayIndex, existingPlace
     setDays(null);
     setLoadingDays(true);
     setProblem(null);
+    const sample = sampleMode ? SAMPLE_IMPORT_TRIPS.find((t) => t.id === id) : undefined;
+    if (sample) {
+      setDays(sample.days);
+      setLoadingDays(false);
+      return;
+    }
     try {
       const res = await fetch(`/api/trips/${encodeURIComponent(id)}`, { cache: "no-store" });
       if (!res.ok) throw new Error(await errorFrom(res));
@@ -111,6 +142,12 @@ export default function ImportFromTrips({ currentTripId, dayIndex, existingPlace
 
   if (!current) {
     return (
+      <>
+      {sampleMode && (
+        <p className="mt-4 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">
+          저장한 여행이 아직 없어서 <strong>예시 여행</strong>을 보여 드려요. 여행을 저장하면 여기에 내 여행이 나와요.
+        </p>
+      )}
       <ul className="mt-4 space-y-2">
         {trips.map((t) => (
           <li key={t.id}>
@@ -130,6 +167,7 @@ export default function ImportFromTrips({ currentTripId, dayIndex, existingPlace
           </li>
         ))}
       </ul>
+      </>
     );
   }
 

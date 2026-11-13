@@ -9,7 +9,8 @@ export type KeyId =
   | "GOOGLE_MAPS_MAP_ID"
   | "GOOGLE_PLACES_API_KEY"
   | "GOOGLE_ROUTES_API_KEY"
-  | "KMA_AUTH_KEY";
+  | "KMA_AUTH_KEY"
+  | "YOUTUBE_API_KEY";
 
 export interface KeySpec {
   id: KeyId;
@@ -95,6 +96,19 @@ export const KEY_SPECS: readonly KeySpec[] = [
       "'단기예보 조회'를 활용신청(구역 조회가 아니라 **예보 조회** 항목이어야 합니다). " +
       "승인 전에는 403 이 납니다. 확인은 `npm run check:kma`.",
     placeholder: "발급받은 authKey",
+  },
+  {
+    id: "YOUTUBE_API_KEY",
+    label: "YouTube — Data API 키 (선택)",
+    purpose: "유튜버 검색(그 유튜버가 다녀간 맛집 찾기)이 동작하지 않습니다.",
+    envName: "YOUTUBE_API_KEY",
+    secret: true,
+    testable: true,
+    howTo:
+      "Google Cloud 콘솔 → API 및 서비스 → 라이브러리에서 'YouTube Data API v3' 사용 설정 → " +
+      "사용자 인증 정보 → API 키. 서버에서만 쓰므로 애플리케이션 제한은 '없음' 또는 IP 제한, " +
+      "API 제한은 YouTube Data API v3 만 허용하세요. 무료 한도는 하루 10,000 단위(검색 1번 = 100).",
+    placeholder: "AIzaSy...",
   },
 ] as const;
 

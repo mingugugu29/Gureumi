@@ -29,6 +29,7 @@ const bodySchema = z.object({
     "GOOGLE_PLACES_API_KEY",
     "GOOGLE_ROUTES_API_KEY",
     "KMA_AUTH_KEY",
+    "YOUTUBE_API_KEY",
   ]),
   /** 저장 전에 입력칸의 값을 바로 시험할 때 쓴다. 없으면 저장된 값으로 시험. */
   value: z.string().max(500).optional(),
@@ -40,6 +41,41 @@ export interface TestResult {
   message: string;
   /** 다음에 뭘 해야 하는지. 없으면 할 일 없음. */
   hint?: string;
+}
+
+/**
+ * YouTube 키 확인 — videos.list(1 단위)로 공개 영상 하나를 묻는다. 검색(100 단위)은 쓰지 않는다.
+ * 키 원문은 응답·로그에 담지 않는다.
+ */
+async function testYoutube(key: string): Promise<TestResult> {
+  const qs = new URLSearchParams({ part: "id", id: "jNQXAC9IVRw", key });
+  let res: Response;
+  try {
+    res = await fetchWithTimeout(fetch, `https://www.googleapis.com/youtube/v3/videos?${qs.toString()}`, {}, 10_000, "YouTube Data API");
+  } catch (err) {
+    return { ok: false, message: `호출 실패: ${(err as Error).message}` };
+  }
+  if (res.ok) return { ok: true, message: "YouTube 키가 동작해요." };
+  let reason = "";
+  try {
+    const json = (await res.json()) as { error?: { errors?: Array<{ reason?: string }> } };
+    reason = json.error?.errors?.[0]?.reason ?? "";
+  } catch {
+    // 본문이 JSON 이 아닐 수 있다
+  }
+  if (reason === "accessNotConfigured") {
+    return { ok: false, message: "이 키의 프로젝트에서 YouTube Data API v3 가 꺼져 있어요.", hint: "Google Cloud 콘솔 → 라이브러리에서 YouTube Data API v3 를 '사용'으로 바꾸세요." };
+  }
+  if (reason === "quotaExceeded") {
+    return { ok: false, message: "오늘 쓸 수 있는 YouTube 한도를 다 썼어요.", hint: "한국 시간 오후 4~5시쯤(태평양 자정) 다시 채워집니다." };
+  }
+  if (res.status === 400 || reason === "keyInvalid") {
+    return { ok: false, message: "키가 올바르지 않아요.", hint: "복사할 때 앞뒤가 잘리지 않았는지 확인하세요." };
+  }
+  if (res.status === 403) {
+    return { ok: false, message: `키가 거절됐어요 (${reason || 403}).`, hint: "API 제한·애플리케이션 제한(리퍼러 제한이면 서버에서 거부됩니다)을 확인하세요." };
+  }
+  return { ok: false, message: `YouTube 응답 오류 (${res.status})` };
 }
 
 async function testKma(key: string): Promise<TestResult> {
@@ -265,7 +301,9 @@ export async function POST(req: Request) {
   }
 
   const result =
-    id === "KMA_AUTH_KEY"
+    id === "YOUTUBE_API_KEY"
+      ? await testYoutube(key)
+      : id === "KMA_AUTH_KEY"
       ? await testKma(key)
       : id === "GOOGLE_ROUTES_API_KEY"
         ? await testRoutes(key)

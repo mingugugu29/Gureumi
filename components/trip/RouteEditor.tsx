@@ -900,6 +900,7 @@ export default function RouteEditor({
             existingPlaceIds: new Set(trip.days.find((d) => d.id === searchDayId)?.stops.map((s) => s.place.placeId) ?? []),
             onImport: (place) => handleImport(searchDayId, place),
             samples: !saved,
+            base: trip.base,
           }}
           onClose={() => setSearchDayId(null)}
         />

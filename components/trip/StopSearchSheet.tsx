@@ -16,6 +16,8 @@ import type { PlaceSelection } from "@/modules/location/geocode";
 import { searchedPlaceName } from "@/modules/trip/placeFromSearch";
 import type { ImportablePlace } from "@/modules/trip/importPlaces";
 import ImportFromTrips from "./ImportFromTrips";
+import YoutuberPlaces from "./YoutuberPlaces";
+import type { LatLng } from "@/types";
 
 export interface StopSearchSheetProps {
   /** 어느 Day 에 담는지 — 제목에 쓴다. 전체 보기에서 Day 를 헷갈리면 안 된다. */
@@ -31,6 +33,8 @@ export interface StopSearchSheetProps {
     onImport: (place: ImportablePlace) => void;
     /** 저장한 여행이 없을 때 예시 여행을 보여줄지(샘플·초안 편집기에서만). */
     samples?: boolean;
+    /** 여행 기준 위치 — 유튜버 탭이 "근처"를 재는 곳(2026-11-13). */
+    base?: LatLng;
   };
   onClose: () => void;
 }
@@ -41,7 +45,17 @@ export default function StopSearchSheet({
   importFrom,
   onClose,
 }: StopSearchSheetProps) {
-  const [tab, setTab] = useState<"search" | "trips">("search");
+  const [tab, setTab] = useState<"search" | "trips" | "youtube">("search");
+  const TABS = importFrom?.base
+    ? ([
+        ["search", "🔍 검색"],
+        ["trips", "🗂️ 내 여행"],
+        ["youtube", "📺 유튜버"],
+      ] as const)
+    : ([
+        ["search", "🔍 검색"],
+        ["trips", "🗂️ 내 여행에서"],
+      ] as const);
   /** 고른 장소. 바로 담지 않고 한 번 보여준다 — 자동완성은 엉뚱한 걸 잘 고른다. */
   const [picked, setPicked] = useState<PlaceSelection | null>(null);
 
@@ -72,7 +86,11 @@ export default function StopSearchSheet({
               🔍 Day{dayIndex}에 담을 장소
             </h2>
             <p className="mt-0.5 text-xs text-muted">
-              {tab === "search" ? "가게·명소 이름으로 찾아서 바로 담을 수 있어요" : "저장해 둔 다른 여행의 장소를 골라 담아요"}
+              {tab === "search"
+                ? "가게·명소 이름으로 찾아서 바로 담을 수 있어요"
+                : tab === "trips"
+                  ? "저장해 둔 다른 여행의 장소를 골라 담아요"
+                  : "유튜버를 찾으면 그 영상에 나온 가게를 근처 순으로 보여 줘요"}
             </p>
           </div>
           <button
@@ -89,22 +107,20 @@ export default function StopSearchSheet({
           <div
             role="tablist"
             aria-label="담는 방법"
-            className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-paper-soft p-1"
+            className={`mt-4 grid ${TABS.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-full bg-paper-soft p-1`}
             onKeyDown={(e) => {
               // 탭 목록 규칙: 좌우 화살표로 옮기고, 옮긴 탭에 초점을 둔다
               if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
               e.preventDefault();
-              const next = e.key === "Home" ? "search" : e.key === "End" ? "trips" : tab === "search" ? "trips" : "search";
+              const keys = TABS.map(([k]) => k);
+              const i = keys.indexOf(tab);
+              const next =
+                e.key === "Home" ? keys[0] : e.key === "End" ? keys[keys.length - 1] : keys[(i + (e.key === "ArrowRight" ? 1 : keys.length - 1)) % keys.length];
               setTab(next);
               document.getElementById(`stop-sheet-tab-${next}`)?.focus();
             }}
           >
-            {(
-              [
-                ["search", "🔍 검색"],
-                ["trips", "🗂️ 내 여행에서"],
-              ] as const
-            ).map(([key, label]) => (
+            {TABS.map(([key, label]) => (
               <button
                 key={key}
                 id={`stop-sheet-tab-${key}`}
@@ -127,7 +143,14 @@ export default function StopSearchSheet({
           role={importFrom ? "tabpanel" : undefined}
           aria-labelledby={importFrom ? `stop-sheet-tab-${tab}` : undefined}
         >
-        {importFrom && tab === "trips" ? (
+        {importFrom?.base && tab === "youtube" ? (
+          <YoutuberPlaces
+            base={importFrom.base}
+            dayIndex={dayIndex}
+            existingPlaceIds={importFrom.existingPlaceIds}
+            onImport={importFrom.onImport}
+          />
+        ) : importFrom && tab === "trips" ? (
           <ImportFromTrips
             currentTripId={importFrom.currentTripId}
             dayIndex={dayIndex}

@@ -22,9 +22,12 @@ import { isValidPhotoName } from "@/modules/recommendation/photo";
  */
 export const MOCK_PLACE_ID_PREFIX = "mock_";
 
-/** 샘플 데이터의 장소인가 — 그렇다면 Google 에 물어볼 place_id 가 애초에 없다. */
+/** 가져오기용 **예시 여행**(sampleTrips.ts)의 장소 접두사. 이것도 Google place id 가 아니다. (2026-11-13) */
+export const SAMPLE_PLACE_ID_PREFIX = "sample_";
+
+/** 샘플·예시 데이터의 장소인가 — 그렇다면 Google 에 물어볼 place_id 가 애초에 없다. */
 export function isMockPlaceId(placeId: string): boolean {
-  return placeId.startsWith(MOCK_PLACE_ID_PREFIX);
+  return placeId.startsWith(MOCK_PLACE_ID_PREFIX) || placeId.startsWith(SAMPLE_PLACE_ID_PREFIX);
 }
 
 // ──────────────────────────────────────────────────────────────

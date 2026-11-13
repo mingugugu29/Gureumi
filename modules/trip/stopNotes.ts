@@ -91,3 +91,59 @@ export function photoProblem(file: { type: string; size: number }): string | nul
   if (file.size === 0) return "빈 파일이에요. 다른 사진을 골라 주세요.";
   return null;
 }
+
+// ── 여러 장 (2026-11-13, 오너: "사진첨부도 여러장 할 수 있게") ──────────────────
+
+/** 장소 하나에 붙일 수 있는 사진 수. 브라우저 저장 공간을 생각해 넉넉하지만 끝이 있게. */
+export const PHOTOS_PER_PLACE_MAX = 10;
+
+/** IndexedDB 에 저장되는 사진 한 장. */
+export interface StoredPhoto {
+  id: string;
+  blob: Blob;
+  /** 첨부한 시각(ISO). 정렬용. */
+  at: string;
+}
+
+/**
+ * 저장된 값 → 사진 목록. 예전(한 장)에는 값이 **Blob 하나**였다 — 그건 첫 장으로 읽는다.
+ * 모양이 틀린 항목은 버린다(던지지 않는다).
+ */
+export function photosFromStored(value: unknown): StoredPhoto[] {
+  if (value instanceof Blob) return [{ id: "legacy", blob: value, at: "" }];
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (p): p is StoredPhoto =>
+        !!p && typeof p === "object" && typeof (p as StoredPhoto).id === "string" && (p as StoredPhoto).blob instanceof Blob,
+    )
+    .map((p) => ({ id: p.id, blob: p.blob, at: typeof p.at === "string" ? p.at : "" }))
+    .slice(0, PHOTOS_PER_PLACE_MAX);
+}
+
+/**
+ * 고른 파일들 중 실제로 넣을 것과 못 넣는 이유. 남은 자리만큼만 받고,
+ * 형식·크기가 틀린 파일은 빼고 이유를 한 줄로 모은다.
+ */
+export function planPhotoAdds<T extends { type: string; size: number }>(
+  existing: number,
+  files: readonly T[],
+): { accepted: T[]; problem: string | null } {
+  const room = Math.max(0, PHOTOS_PER_PLACE_MAX - existing);
+  const valid: T[] = [];
+  let invalid = 0;
+  let firstIssue: string | null = null;
+  for (const f of files) {
+    const issue = photoProblem(f);
+    if (issue) {
+      invalid++;
+      firstIssue ??= issue;
+    } else valid.push(f);
+  }
+  const accepted = valid.slice(0, room);
+  const overflow = valid.length - accepted.length;
+  const parts: string[] = [];
+  if (invalid > 0) parts.push(invalid === 1 && files.length === 1 ? (firstIssue as string) : `${invalid}장은 넣지 못했어요(${firstIssue})`);
+  if (overflow > 0) parts.push(`사진은 장소마다 ${PHOTOS_PER_PLACE_MAX}장까지예요 — ${overflow}장은 빼고 넣었어요`);
+  return { accepted, problem: parts.length ? parts.join(" · ") : null };
+}

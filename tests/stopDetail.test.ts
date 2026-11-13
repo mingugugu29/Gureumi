@@ -23,6 +23,7 @@ describe("장소 상세 — 목업 판별", () => {
   it("목업 place_id 를 알아본다 (Google 에 물어볼 id 가 아니다)", () => {
     expect(isMockPlaceId(MOCK)).toBe(true);
     expect(isMockPlaceId(REAL)).toBe(false);
+    expect(isMockPlaceId("sample_busan_1")).toBe(true); // 가져오기 예시 여행도 Google 에 묻지 않는다
   });
 });
 

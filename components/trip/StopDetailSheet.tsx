@@ -21,6 +21,8 @@ import { can, denialReason } from "@/modules/party/permissions";
 import { sameActor } from "@/modules/party/identity";
 import { hasVoted, stopVoterText, voteCount } from "@/modules/party/votes";
 import { useStopDetail } from "@/modules/trip/useStopDetail";
+import { LOCAL_ONLY_NOTICE } from "@/modules/trip/stopNotes";
+import LocalPlacePhoto from "./LocalPlacePhoto";
 import {
   NOTE_MAX_LENGTH,
   hoursForDate,
@@ -34,8 +36,20 @@ import {
   ratingText,
 } from "@/modules/trip/stopDetail";
 
+/** 메모 저장 결과. "recovered" = 손상된 저장본을 보관해 두고 새로 저장했다. */
+export type NoteSaveResult = "saved" | "recovered" | "failed" | "denied";
+
+const NOTE_RESULT_TEXT: Record<NoteSaveResult, string> = {
+  saved: "이 브라우저에 저장했어요.",
+  recovered: "저장했어요. 읽지 못한 예전 메모는 따로 보관해 뒀어요.",
+  failed: "저장하지 못했어요. 브라우저 저장 공간이나 사생활 보호 설정을 확인해 주세요.",
+  denied: "메모를 고칠 권한이 없어요.",
+};
+
 export interface StopDetailSheetProps {
   stop: Stop;
+  /** 내가 첨부한 사진을 브라우저(IndexedDB)에 저장할 때 쓰는 키. */
+  photoKey: string;
   /** 이 방문지가 속한 Day 번호 — 제목에 쓴다(전체 보기에서 어느 날인지 헷갈리면 안 된다). */
   dayIndex: number;
   /** 그 Day 의 날짜(`YYYY-MM-DD`). 미정이면 빈 문자열 — 그러면 영업시간을 그날로 못 집는다. */
@@ -44,13 +58,14 @@ export interface StopDetailSheetProps {
   me: ActorRef | null;
   members: readonly TripMember[];
   onVote: () => void;
-  onNote: (note: string | null) => void;
+  onNote: (note: string | null) => NoteSaveResult;
   onDelete: () => void;
   onClose: () => void;
 }
 
 export default function StopDetailSheet({
   stop,
+  photoKey,
   dayIndex,
   dayDate,
   role,
@@ -67,8 +82,8 @@ export default function StopDetailSheet({
   /** 사진을 **탭했는가**. 누르기 전에는 불러오지 않는다(§8-2 1번). */
   const [photoOpened, setPhotoOpened] = useState(false);
   const [photoFailed, setPhotoFailed] = useState(false);
-  /** 메모 편집 중인 원문. null 이면 편집 중이 아니다. */
-  const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState(stop.note ?? "");
+  const [noteStatus, setNoteStatus] = useState<{ text: string; failed: boolean } | null>(null);
 
   // Esc 로 닫는다 (다른 시트와 같은 이유 — 일정으로 돌아가고 싶은 게 가장 흔하다)
   useEffect(() => {
@@ -110,12 +125,13 @@ export default function StopDetailSheet({
         null)
     : null;
 
-  const draftProblem = noteDraft != null ? noteProblem(noteDraft) : null;
+  const draftProblem = noteProblem(noteDraft);
 
   function saveNote() {
-    if (noteDraft == null || draftProblem) return;
-    if (noteChanged(noteDraft, stop.note)) onNote(normalizeNote(noteDraft));
-    setNoteDraft(null);
+    if (draftProblem) return;
+    if (!noteChanged(noteDraft, stop.note)) return;
+    const result = onNote(normalizeNote(noteDraft));
+    setNoteStatus({ text: NOTE_RESULT_TEXT[result], failed: result === "failed" || result === "denied" });
   }
 
   return (
@@ -157,6 +173,7 @@ export default function StopDetailSheet({
 
         {/* ── 사진 — 누르기 전에는 **부르지 않는다** (§8-2 1번) ── */}
         <section className="mt-4">
+          <h3 className="mb-2 text-xs font-semibold text-ink">장소 제공 사진</h3>
           {photo === "ready" && !photoOpened && (
             <button
               type="button"
@@ -188,6 +205,8 @@ export default function StopDetailSheet({
           )}
         </section>
 
+        <LocalPlacePhoto photoKey={photoKey} canUpload={canNote} />
+
         {/* ── 영업시간 ── */}
         <section className="mt-4">
           <h3 className="text-xs font-semibold text-ink">영업시간</h3>
@@ -217,44 +236,28 @@ export default function StopDetailSheet({
           )}
         </section>
 
-        {/* ── 메모 — 여기서만 고칠 수 있다 ── */}
+        {/* ── 여행 메모 — 이 기기에 보관한다 ── */}
         <section className="mt-4">
-          <h3 className="text-xs font-semibold text-ink">메모</h3>
-          {noteDraft == null ? (
-            <div className="mt-1 flex items-start gap-2">
-              <p className="min-w-0 flex-1 break-keep text-sm text-ink">
-                {stop.note ? (
-                  <>
-                    <span aria-hidden>💬</span> {stop.note}
-                  </>
-                ) : (
-                  <span className="text-muted-soft">
-                    아직 메모가 없어요 — 웨이팅·주차처럼 일행이 알아야 할 걸 적어 두세요
-                  </span>
-                )}
-              </p>
-              <button
-                type="button"
-                onClick={() => setNoteDraft(stop.note ?? "")}
-                disabled={!canNote}
-                title={denialReason(role, "stop:note") ?? undefined}
-                className="shrink-0 rounded-lg border border-line px-2.5 py-1 text-xs font-medium text-muted transition hover:border-brand-300 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {stop.note ? "고치기" : "적기"}
-              </button>
-            </div>
-          ) : (
+          <h3 className="text-xs font-semibold text-ink">
+            {canNote ? <label htmlFor="stop-note-input">여행 메모</label> : "여행 메모"}
+          </h3>
+          {canNote ? (
             <div className="mt-1">
+              <p id="stop-note-hint" className="mb-1 text-xs text-muted">
+                {LOCAL_ONLY_NOTICE}
+              </p>
               <textarea
+                id="stop-note-input"
+                aria-describedby="stop-note-hint stop-note-count"
                 value={noteDraft}
-                onChange={(e) => setNoteDraft(e.target.value)}
-                rows={2}
-                autoFocus
-                placeholder="예: 웨이팅 길다던데 / 주차 어려움"
+                onChange={(e) => { setNoteDraft(e.target.value); setNoteStatus(null); }}
+                rows={3}
+                placeholder="이곳에서 기억하고 싶은 일이나 일행에게 남길 말을 적어 주세요"
                 className="w-full resize-none rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none transition focus:border-brand-400"
               />
               <div className="mt-1 flex items-center justify-between gap-2">
                 <span
+                  id="stop-note-count"
                   className={[
                     "text-xs",
                     draftProblem ? "text-red-500" : "text-muted-soft",
@@ -266,22 +269,28 @@ export default function StopDetailSheet({
                 <div className="flex gap-2">
                   <button
                     type="button"
-                    onClick={() => setNoteDraft(null)}
-                    className="rounded-lg px-2.5 py-1 text-xs font-medium text-muted hover:text-ink"
-                  >
-                    취소
-                  </button>
-                  <button
-                    type="button"
                     onClick={saveNote}
-                    disabled={Boolean(draftProblem)}
+                    disabled={Boolean(draftProblem) || !noteChanged(noteDraft, stop.note)}
                     className="rounded-lg bg-ink px-3 py-1 text-xs font-semibold text-paper transition hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    저장
+                    메모 저장
                   </button>
                 </div>
               </div>
+              <p
+                role={noteStatus?.failed ? "alert" : "status"}
+                className={["mt-1 min-h-4 text-xs", noteStatus?.failed ? "text-red-600" : "text-muted"].join(" ")}
+              >
+                {noteStatus?.text}
+              </p>
             </div>
+          ) : (
+            <>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">
+                {stop.note ?? <span className="text-muted-soft">아직 메모가 없어요</span>}
+              </p>
+              <p className="mt-1 text-xs text-muted-soft">{denialReason(role, "stop:note")}</p>
+            </>
           )}
         </section>
 

@@ -72,6 +72,14 @@ export default function CoverPage() {
           >
             둘러보기 — 전주 1박2일 샘플
           </Link>
+          <span aria-hidden className="mx-2 text-muted/60">·</span>
+          {/* 저장한 여행으로 가는 길. 표지는 한 화면이라 목록을 여기 펼치지 않는다 — 글자 링크 하나만. */}
+          <Link
+            href="/trips"
+            className="text-sm font-medium text-muted underline-offset-4 transition hover:text-ink hover:underline"
+          >
+            내 여행
+          </Link>
         </p>
 
         {/* v1 로 가는 길. 표지에서 제일 작지만 **숨기지는 않는다** — 아직 동작하는

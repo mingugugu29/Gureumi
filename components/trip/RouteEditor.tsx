@@ -65,6 +65,8 @@ import StopSearchSheet from "./StopSearchSheet";
 import TravelModeToggle from "./TravelModeToggle";
 import Companion from "./Companion";
 import TravelJournal from "./TravelJournal";
+import SaveTripControl from "./SaveTripControl";
+import { applyIdMap, type SaveResponse } from "@/modules/trip/tripRows";
 import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
 import TripMap, { type TripMapGroup } from "./TripMap";
@@ -105,6 +107,18 @@ export interface RouteEditorProps {
    *   예보를 주소창으로 바꿀 수 있으면 그건 예보가 아니다(scene.ts `isWeatherCondition`).
    */
   skyPreview?: WeatherCondition | null;
+  /**
+   * Supabase 에 저장한 여행을 열었으면 그 정보(/trip/[id]). 아직 저장 전이면 없다.
+   * 저장한 여행에서는
+   *   · 메모가 **DB 에 저장**된다(브라우저 메모 저장소를 쓰지 않는다 — 다른 일행의 수정을 덮으면 안 된다)
+   *   · "여행지·날짜 수정"을 숨긴다 — 표지로 돌아가면 새 일정표가 만들어져 저장한 여행과 끊긴다
+   */
+  saved?: { id: string; updatedAt: string } | null;
+  /**
+   * 일행·초대 목업(V5, 메모리 저장소)을 보여줄지. 저장한 여행에서는 끈다 —
+   *   목업 초대 링크로 들어온 사람은 이 여행이 아니라 빈 목업을 보게 된다.
+   */
+  partyMock?: boolean;
 }
 
 export default function RouteEditor({
@@ -117,6 +131,8 @@ export default function RouteEditor({
   members = [],
   rolePreview,
   skyPreview = null,
+  saved = null,
+  partyMock = true,
 }: RouteEditorProps) {
   const router = useRouter();
   const [trip, setTrip] = useState<Trip>(initialTrip);
@@ -124,7 +140,9 @@ export default function RouteEditor({
   //   새로고침해도 남도록 첫 그림 뒤에 저장본을 덮어쓴다. 서버 렌더와 첫 그림이 같아야
   //   hydration 경고가 안 나므로 useState 초기값이 아니라 effect 에서 읽는다.
   const noteStorageKey = noteStorageKeyFor(recordKey);
+  const localNotes = !saved;
   useEffect(() => {
+    if (!localNotes) return; // 저장한 여행은 메모가 DB 에 있다
     let raw: string | null;
     try {
       raw = localStorage.getItem(noteStorageKey);
@@ -139,7 +157,7 @@ export default function RouteEditor({
         stops: applySavedNotes(day.stops, notes),
       })),
     }));
-  }, [noteStorageKey]);
+  }, [noteStorageKey, localNotes]);
   const [selection, setSelection] = useState<DaySelection>(
     initialTrip.days[0]?.id ?? ALL_DAYS,
   );
@@ -359,6 +377,11 @@ export default function RouteEditor({
     const day = trip.days.find((d) => d.id === dayId);
     if (!day) return "failed";
     let recovered = false;
+    // 저장한 여행: 화면 값만 바꾸고 "💾 저장"으로 DB 에 보낸다.
+    if (!localNotes) {
+      updateStops(dayId, day.stops.map((s) => (s.id === stopId ? { ...s, note } : s)));
+      return "saved";
+    }
     try {
       const { serialized, backup } = nextSavedNotes(
         localStorage.getItem(noteStorageKey),
@@ -442,9 +465,19 @@ export default function RouteEditor({
    * 표지로 되돌아가는 길. 주최자만 — 일행이 날짜를 바꾸면 남의 일정이
    * 통째로 흔들린다(기획서 §7-1). 권한이 없으면 뒤로가기 자체를 안 그린다.
    */
-  const backToCover = can(role, "trip:dates")
-    ? { href: `/trip/new?${editQuery}`, label: "여행지·날짜 수정으로" }
-    : undefined;
+  const canEditDates = can(role, "trip:dates") && !saved;
+  const backToCover = saved
+    ? { href: "/trips", label: "내 여행으로" }
+    : canEditDates
+      ? { href: `/trip/new?${editQuery}`, label: "여행지·날짜 수정으로" }
+      : undefined;
+
+  /** 갱신 저장 뒤 — 새로 담은 방문지가 받은 uuid 를 화면 상태에 반영한다. */
+  function handleSaved(result: SaveResponse) {
+    setTrip((current) => applyIdMap(current, result));
+    setDetailStopId((id) => (id ? (result.stopIds[id] ?? id) : id));
+    setHighlightedStopId((id) => (id ? (result.stopIds[id] ?? id) : id));
+  }
 
   return (
     <>
@@ -458,7 +491,7 @@ export default function RouteEditor({
             subtitle={`${trip.startDate} ~ ${trip.endDate} · ${trip.days.length}일`}
             back={backToCover}
             // 초대받은 일행에게는 "2단계 중 2번째"가 아무 뜻이 없다 — 흐름을 거친 게 아니다.
-            step={backToCover ? { current: 2, total: 2 } : undefined}
+            step={backToCover && !saved ? { current: 2, total: 2 } : undefined}
           />
         }
       >
@@ -482,7 +515,7 @@ export default function RouteEditor({
                 </span>
                 {/* 여행지·날짜는 언제든 바꿀 수 있어야 한다 — 표지로 현재 값을 들고 돌아간다.
                     단 주최자만. 일행이 날짜를 바꾸면 남의 일정이 통째로 흔들린다(기획서 §7-1). */}
-                {can(role, "trip:dates") && (
+                {canEditDates && (
                   <Link
                     href={`/trip/new?${editQuery}`}
                     onClick={() => markDirection("back")}
@@ -493,18 +526,27 @@ export default function RouteEditor({
                 )}
               </p>
             </div>
-            <div className="flex w-full gap-2 sm:w-auto">
+            <div className="flex w-full items-start gap-2 sm:w-auto">
+              <SaveTripControl
+                trip={trip}
+                recordKey={recordKey}
+                role={role}
+                saved={saved}
+                onSaved={handleSaved}
+              />
               {/* 일행 목록 — 권한을 보지 않는다. 같이 짜는 사람이 누군지는
                   권한이 아니라 화면의 일부다(members 라우트 주석). */}
-              <button
-                type="button"
-                onClick={() => setMembersOpen(true)}
-                className="flex-1 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
-              >
-                👥 일행{members.length > 0 ? ` ${members.length}` : ""}
-              </button>
+              {partyMock && (
+                <button
+                  type="button"
+                  onClick={() => setMembersOpen(true)}
+                  className="flex-1 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
+                >
+                  👥 일행{members.length > 0 ? ` ${members.length}` : ""}
+                </button>
+              )}
               {/* 초대 링크 관리는 주최자만 — 일행이 또 다른 일행을 부를 수 없다 */}
-              {can(role, "invite:manage") && (
+              {partyMock && can(role, "invite:manage") && (
                 <button
                   type="button"
                   onClick={() => setInviteOpen(true)}
@@ -745,14 +787,14 @@ export default function RouteEditor({
           화면 기준이 아니라 그 상자 기준이 돼서 시트가 비뚤게 뜬다(WeatherScene 과 같은 이유).
           권한을 한 번 더 보는 이유: 열어 두고 권한이 바뀌는 경로(V4의 서버 응답 재적용)가
           생겼을 때 여기가 마지막 방어선이다. */}
-      {inviteOpen && can(role, "invite:manage") && (
+      {partyMock && inviteOpen && can(role, "invite:manage") && (
         <InviteSheet tripId={trip.id} onClose={() => setInviteOpen(false)} />
       )}
 
       {/* 일행 목록도 같은 이유로 셸 밖이다. 권한은 보지 않는다(모두 볼 수 있다).
           나간 뒤에는 홈으로 보낸다 — 방금 신원을 버린 사람에게 편집기를 계속
           보여주면 그 화면은 이미 남의 여행이다. */}
-      {membersOpen && (
+      {partyMock && membersOpen && (
         <MemberSheet
           tripId={trip.id}
           role={role}

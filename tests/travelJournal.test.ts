@@ -126,3 +126,19 @@ describe("withTabLock", () => {
     await expect(withTabLock("k", () => 42, undefined)).resolves.toBe(42);
   });
 });
+
+describe("copyJournal", () => {
+  it("copies to the new record key and moves entries to the new day ids", async () => {
+    const { copyJournal } = await import("@/modules/trip/journal");
+    const data: Record<string, string> = { [journalStorageKey("old")]: JSON.stringify([entry]) };
+    const storage = () => ({ getItem: (k: string) => data[k] ?? null, setItem: (k: string, v: string) => void (data[k] = v) });
+    expect(copyJournal("old", "new", { day_1: "uuid-day-1" }, storage)).toBe(true);
+    expect(parseJournal(data[journalStorageKey("new")])).toEqual([{ ...entry, dayId: "uuid-day-1" }]);
+    expect(parseJournal(data[journalStorageKey("old")])).toEqual([entry]);
+    data[journalStorageKey("taken")] = "[]";
+    expect(copyJournal("old", "taken", {}, storage)).toBe(true);
+    expect(data[journalStorageKey("taken")]).toBe("[]");
+    expect(copyJournal("none", "x", {}, storage)).toBe(true);
+    expect(copyJournal("old", "y", {}, () => { throw new DOMException("denied", "SecurityError"); })).toBe(false);
+  });
+});

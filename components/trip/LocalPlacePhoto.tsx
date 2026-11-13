@@ -72,6 +72,29 @@ async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) 
   });
 }
 
+/**
+ * 여행을 서버에 저장하면 기록 키·방문지 id 가 새 uuid 로 바뀐다. 그전 키의 사진을 새 키로 **복사**한다
+ *   (옮기지 않는다 — 실패해도 원래 사진은 남는다). 장마다 따로 시도하고 결과를 세어 돌려준다.
+ * `pairs` 는 [옛 사진 키, 새 사진 키] — stopNotes.photoStorageKey 로 만든다.
+ */
+export async function copyPlacePhotos(pairs: ReadonlyArray<readonly [string, string]>): Promise<{ copied: number; failed: number }> {
+  if (typeof indexedDB === "undefined" || pairs.length === 0) return { copied: 0, failed: 0 };
+  let copied = 0;
+  let failed = 0;
+  for (const [from, to] of pairs) {
+    if (from === to) continue;
+    try {
+      const blob = await run<unknown>("readonly", (store) => store.get(from));
+      if (!(blob instanceof Blob)) continue;
+      await run("readwrite", (store) => store.put(blob, to));
+      copied++;
+    } catch {
+      failed++;
+    }
+  }
+  return { copied, failed };
+}
+
 function problemText(error: unknown, fallback: string): string {
   if (error instanceof DOMException && error.name === "QuotaExceededError") {
     return "브라우저 저장 공간이 부족해요. 다른 사진을 지우거나 더 작은 사진을 골라 주세요.";

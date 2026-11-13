@@ -137,3 +137,27 @@ export function saveJournal(
     return false;
   }
 }
+
+/**
+ * 여행을 서버에 처음 저장하면 기록 키와 Day id 가 새 uuid 로 바뀐다. 그전 키의 여행 기록을 새 키로
+ *   **복사**하면서 각 기록의 dayId 도 새 id 로 바꾼다(안 바꾸면 기록이 어느 Day 에도 안 보인다).
+ * 새 키에 이미 무언가 있으면 건드리지 않는다. 성공(복사했거나 복사할 게 없음)이면 true.
+ */
+export function copyJournal(
+  fromRecordKey: string,
+  toRecordKey: string,
+  dayIds: Record<string, string>,
+  storage: () => Pick<Storage, "getItem" | "setItem">,
+): boolean {
+  try {
+    const store = storage();
+    const raw = store.getItem(journalStorageKey(fromRecordKey));
+    if (raw == null || fromRecordKey === toRecordKey) return true;
+    if (store.getItem(journalStorageKey(toRecordKey)) != null) return true;
+    const moved = parseJournal(raw).map((entry) => ({ ...entry, dayId: dayIds[entry.dayId] ?? entry.dayId }));
+    store.setItem(journalStorageKey(toRecordKey), JSON.stringify(moved));
+    return true;
+  } catch {
+    return false;
+  }
+}

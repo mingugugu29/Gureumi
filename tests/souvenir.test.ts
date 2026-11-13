@@ -2,10 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_BAG,
   STAMP_SOUVENIR,
-  HATS,
   collectedCount,
   isTravelling,
-  wornHat,
   parseBag,
   souvenirById,
   souvenirCount,
@@ -13,7 +11,6 @@ import {
   souvenirTripKey,
   souvenirUnlocked,
   withSouvenir,
-  withWorn,
 } from "@/modules/companion/souvenir";
 
 describe("souvenirFor", () => {
@@ -47,26 +44,17 @@ describe("bag", () => {
     expect(souvenirCount(bag, "busan")).toBe(2);
   });
 
-  it("unlocks hats by distinct specialties collected and toggles off", () => {
-    expect(withWorn(EMPTY_BAG, "cap").worn).toBe("cap"); // 기본 모자는 처음부터
-    expect(withWorn(EMPTY_BAG, "ribbon").worn).toBeNull(); // 특산품 1가지 필요
+  it("counts distinct specialties for the collection book", () => {
     let bag = withSouvenir(EMPTY_BAG, "jeju", "t1");
     bag = withSouvenir(bag, "jeju", "t2"); // 같은 지역 ×2 는 1가지
-    expect(collectedCount(bag)).toBe(1);
-    const worn = withWorn(bag, "ribbon");
-    expect(wornHat(worn)?.emoji).toBe("🎀");
-    expect(withWorn(worn, "ribbon").worn).toBeNull();
-    expect(withWorn(bag, "nope").worn).toBeNull();
-    expect(HATS[0].need).toBe(0);
+    bag = withSouvenir(bag, "busan", "t3");
+    expect(collectedCount(bag)).toBe(2);
   });
 
   it("parses defensively", () => {
     expect(parseBag("{bad")).toEqual(EMPTY_BAG);
-    expect(parseBag(JSON.stringify({ items: { busan: ["a", "a", 3], nowhere: ["x"] }, worn: "nowhere" }))).toEqual({ items: { busan: ["a"] }, worn: null });
-    // 예전 가방(특산품 id 를 착용)은 모자가 아니므로 벗은 상태로 읽는다
-    expect(parseBag(JSON.stringify({ items: { jeju: ["t"] }, worn: "jeju" })).worn).toBeNull();
-    expect(parseBag(JSON.stringify({ items: { jeju: ["t"] }, worn: "ribbon" })).worn).toBe("ribbon");
-    expect(parseBag(JSON.stringify({ items: {}, worn: "crown" })).worn).toBeNull(); // 안 열린 모자
+    // 예전 가방의 worn(착용) 칸은 무시한다
+    expect(parseBag(JSON.stringify({ items: { busan: ["a", "a", 3], nowhere: ["x"] }, worn: "ribbon" }))).toEqual({ items: { busan: ["a"] } });
   });
 
   it("every specialty is something Gurumi can eat as a snack", () => {
@@ -83,14 +71,10 @@ describe("bag", () => {
   });
 });
 
-describe("hat (2026-11-13)", () => {
-  it("draws the item on Gurumi's head and hides the star", async () => {
+describe("no headwear (2026-11-13)", () => {
+  it("keeps the star on Gurumi's head", async () => {
     const { slimeSvgMarkup } = await import("@/modules/companion/slime");
-    const withHat = slimeSvgMarkup({ hat: "🍢" });
-    expect(withHat).toContain(">🍢</text>");
-    expect(withHat).not.toContain("M32 2.5l1.7"); // 별
     expect(slimeSvgMarkup({})).toContain("M32 2.5l1.7");
-    expect(slimeSvgMarkup({ hat: '<script>"' })).not.toContain("<script>");
   });
 
   it("names the catch-all slot clearly", () => {

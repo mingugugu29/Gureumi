@@ -1,24 +1,22 @@
 "use client";
 
-// [동행] 구르미 가방 — 모자 고르기 + 여행지 특산품 도감. (2026-11-13)
-//   특산품은 간식으로 먹고 도감에 남는다. 모자는 모은 특산품 수만큼 열린다.
+// [동행] 구르미 가방 — 여행지 특산품 도감. (2026-11-13)
+//   특산품은 그 여행의 간식이 되고, 받은 것은 여기 남는다. (모자·착용은 오너 요청으로 뺐다)
 //
 // body 로 포털을 띄운다 — 편집기 셸은 화면 전환 중 transform 이 걸려서, 그 안의 position:fixed 는
 //   화면이 아니라 셸 기준으로 비뚤게 뜬다(RouteEditor 의 다른 시트들이 셸 밖에 있는 이유와 같다).
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { HATS, SOUVENIRS, STAMP_SOUVENIR, collectedCount, hatUnlocked, souvenirCount, type GurumiBag } from "@/modules/companion/souvenir";
+import { SOUVENIRS, STAMP_SOUVENIR, collectedCount, souvenirCount, type GurumiBag } from "@/modules/companion/souvenir";
 
 export interface GurumiBagSheetProps {
   bag: GurumiBag;
-  /** 모자 쓰기·벗기(같은 걸 다시 누르면 벗는다). */
-  onWear: (hatId: string | null) => void;
   onClose: () => void;
 }
 
 const ENTRIES = [...SOUVENIRS, STAMP_SOUVENIR];
 
-export default function GurumiBagSheet({ bag, onWear, onClose }: GurumiBagSheetProps) {
+export default function GurumiBagSheet({ bag, onClose }: GurumiBagSheetProps) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
@@ -72,7 +70,7 @@ export default function GurumiBagSheet({ bag, onWear, onClose }: GurumiBagSheetP
               🎒 구르미 가방
             </h2>
             <p className="mt-0.5 text-xs text-muted">
-              모자를 고르고, 다녀온 여행지 특산품을 모아요
+              다녀온 여행지 특산품을 모아요
             </p>
           </div>
           <button
@@ -86,40 +84,7 @@ export default function GurumiBagSheet({ bag, onWear, onClose }: GurumiBagSheetP
           </button>
         </header>
 
-        <section aria-labelledby="gurumi-hats-title" className="mt-4">
-          <h3 id="gurumi-hats-title" className="text-sm font-semibold text-ink">
-            🎩 모자
-          </h3>
-          <p className="mt-0.5 text-xs text-muted">특산품을 모을수록 새 모자가 열려요. 다시 누르면 벗어요.</p>
-          <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
-            {HATS.map((h) => {
-              const open = hatUnlocked(h, collected);
-              const worn = bag.worn === h.id;
-              return (
-                <li key={h.id}>
-                  <button
-                    type="button"
-                    disabled={!open}
-                    onClick={() => onWear(h.id)}
-                    aria-pressed={worn}
-                    aria-label={open ? `${h.name} ${worn ? "벗기" : "쓰기"}` : `${h.name} — 특산품 ${h.need}가지를 모으면 열려요`}
-                    className={`w-full rounded-2xl border px-2 py-3 text-center transition disabled:cursor-not-allowed ${worn ? "border-brand-400 bg-brand-50" : open ? "border-line bg-surface hover:border-brand-300" : "border-dashed border-line"}`}
-                  >
-                    <span className={`block text-2xl ${open ? "" : "opacity-30 grayscale"}`} aria-hidden>
-                      {h.emoji}
-                    </span>
-                    <span className="mt-1 block text-[11px] font-semibold text-ink">{h.name}</span>
-                    <span className={`block text-[11px] ${worn ? "font-medium text-brand-700" : "text-muted-soft"}`}>
-                      {worn ? "쓰는 중" : open ? "쓰기" : `🔒 ${h.need}가지`}
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <section aria-labelledby="gurumi-dex-title" className="mt-5">
+        <section aria-labelledby="gurumi-dex-title" className="mt-4">
           <h3 id="gurumi-dex-title" className="text-sm font-semibold text-ink">
             🍱 특산품 도감 · {collected}/{ENTRIES.length}
           </h3>

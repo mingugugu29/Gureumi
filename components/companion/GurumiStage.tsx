@@ -54,8 +54,6 @@ export interface GurumiStageProps {
   eating?: boolean;
   /** 먹는 간식 이모지 — 그 여행지 특산품. 없으면 🍙. */
   snack?: string;
-  /** 구르미가 머리에 쓴 모자(이모지 하나, souvenir.ts 의 HATS). 없으면 안 쓴다. (2026-11-13) */
-  hat?: string | null;
   /** 크기는 **쓰는 쪽이 정한다**(카드와 표지가 다르다). */
   className?: string;
   /** 화면낭독기용 한 줄. 없으면 장식으로 둔다. */
@@ -132,7 +130,6 @@ export default function GurumiStage({
   hop = false,
   eating = false,
   snack = "🍙",
-  hat = null,
   className = "",
   label,
 }: GurumiStageProps) {
@@ -187,7 +184,7 @@ export default function GurumiStage({
           "absolute inset-x-[16%] bottom-0 top-[24%] block [&>svg]:h-full [&>svg]:w-full",
           eating ? "stage-chomp" : "",
         ].join(" ")}
-        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star, chewing: eating, hat }) }}
+        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star, chewing: eating }) }}
       />
 
       {/* 간식 — 오른쪽 위에서 포물선으로 떨어져 입(무대 기준 가로 51%·세로 75%)으로 들어간다 */}

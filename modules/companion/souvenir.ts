@@ -4,8 +4,8 @@
 //   · 여행 **첫날부터** 그 지역 특산품이 가방(도감)에 들어간다.
 //   · **그 여행지 특산품이 간식이 된다**(오너: "간식으로 변경하지, 특산품을") —
 //     🍙 대신 부산이면 🍢 어묵을 받아먹는다. 그래서 특산품은 전부 먹을 것이다.
-//   · 머리에는 특산품이 아니라 **진짜 모자**를 쓴다(오너 선택). 모자는 모은 특산품 수만큼 열린다(HATS).
-//     (변천: 옆에 둥실 → 특산품을 머리에 → 2026-11-13 진짜 모자 소품)
+//   · 머리에는 아무것도 쓰지 않는다(2026-11-13 오너: "모자 같은 건 빼 줘, 쓰는 건 별로").
+//     가방은 다녀온 여행지 특산품 **도감**이다. (변천: 옆에 둥실 → 머리에 → 모자 → 없앰)
 //     ("여행 시작하는 날 장착 또는 주변에 떠 있는 것")
 //   · 같은 지역을 또 가면 **개수가 늘어난다**("부산 어묵 ×2") — 중복을 못 받는 아쉬움을 이렇게 푼다.
 //     같은 여행은 몇 번 열어도 한 번만 센다(여행 키로 센다).
@@ -94,11 +94,9 @@ const TRIPS_PER_REGION_MAX = 99;
 export interface GurumiBag {
   /** 지역 id → 그 지역 아이템을 받은 여행 키들(같은 여행 두 번 세지 않으려고). */
   items: Record<string, string[]>;
-  /** 구르미가 쓰고 있는 모자 id(HATS). null = 안 씀. */
-  worn: string | null;
 }
 
-export const EMPTY_BAG: GurumiBag = { items: {}, worn: null };
+export const EMPTY_BAG: GurumiBag = { items: {} };
 
 /** 저장된 문자열 → 가방. 모양이 틀린 부분은 버리고 읽을 수 있는 것만 살린다(던지지 않는다). */
 export function parseBag(raw: string | null): GurumiBag {
@@ -106,7 +104,7 @@ export function parseBag(raw: string | null): GurumiBag {
   try {
     const value = JSON.parse(raw) as unknown;
     if (!value || typeof value !== "object") return EMPTY_BAG;
-    const v = value as { items?: unknown; worn?: unknown };
+    const v = value as { items?: unknown };
     const items: Record<string, string[]> = {};
     if (v.items && typeof v.items === "object" && !Array.isArray(v.items)) {
       for (const [id, trips] of Object.entries(v.items as Record<string, unknown>)) {
@@ -115,10 +113,8 @@ export function parseBag(raw: string | null): GurumiBag {
         if (keys.length > 0) items[id] = keys.slice(0, TRIPS_PER_REGION_MAX);
       }
     }
-    // 예전 가방은 worn 에 **특산품 id** 가 들어 있었다 — 모자 id 가 아니면 버린다(안 쓴 상태로).
-    const hat = typeof v.worn === "string" ? hatById(v.worn) : null;
-    const worn = hat && hatUnlocked(hat, Object.keys(items).length) ? hat.id : null;
-    return { items, worn };
+    // 예전 가방의 worn(착용) 칸은 읽지 않는다 — 착용 기능이 없어졌다.
+    return { items };
   } catch {
     return EMPTY_BAG;
   }
@@ -131,48 +127,9 @@ export function withSouvenir(bag: GurumiBag, souvenirId: string, tripKey: string
   return { ...bag, items: { ...bag.items, [souvenirId]: [...trips, tripKey] } };
 }
 
-/** 모자 쓰기. 아직 안 열린 모자는 쓸 수 없다. 같은 걸 다시 고르면 벗는다. */
-export function withWorn(bag: GurumiBag, hatId: string | null): GurumiBag {
-  if (hatId == null || bag.worn === hatId) return { ...bag, worn: null };
-  const hat = hatById(hatId);
-  return hat && hatUnlocked(hat, collectedCount(bag)) ? { ...bag, worn: hat.id } : bag;
-}
-
-// ── 모자 ──────────────────────────────────────────────────────────
-
-export interface Hat {
-  id: string;
-  name: string;
-  emoji: string;
-  /** 이만큼 **서로 다른** 특산품을 모으면 열린다. */
-  need: number;
-}
-
-/** 모은 특산품이 늘수록 하나씩 열린다 — 여행을 다닐 이유가 하나 더 생긴다. */
-export const HATS: readonly Hat[] = [
-  { id: "cap", name: "야구 모자", emoji: "🧢", need: 0 },
-  { id: "ribbon", name: "리본", emoji: "🎀", need: 1 },
-  { id: "straw", name: "밀짚모자", emoji: "👒", need: 3 },
-  { id: "tophat", name: "신사 모자", emoji: "🎩", need: 6 },
-  { id: "crown", name: "왕관", emoji: "👑", need: 10 },
-];
-
-export function hatById(id: string): Hat | null {
-  return HATS.find((h) => h.id === id) ?? null;
-}
-
 /** 서로 다른 특산품을 몇 가지 모았나(같은 지역 ×N 은 하나로). */
 export function collectedCount(bag: GurumiBag): number {
   return Object.keys(bag.items).length;
-}
-
-export function hatUnlocked(hat: Hat, collected: number): boolean {
-  return collected >= hat.need;
-}
-
-/** 지금 쓰고 있는 모자. */
-export function wornHat(bag: GurumiBag): Hat | null {
-  return bag.worn ? hatById(bag.worn) : null;
 }
 
 export function souvenirCount(bag: GurumiBag, souvenirId: string): number {

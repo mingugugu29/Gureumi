@@ -29,7 +29,7 @@ import { POKE_LINES, pickLine, type CompanionMood, type CompanionView } from "@/
 import { WEATHER_LABEL, weatherLayer } from "@/modules/companion/stage";
 import GurumiStage from "../companion/GurumiStage";
 import GurumiBagSheet from "../companion/GurumiBagSheet";
-import { wornHat, type Souvenir } from "@/modules/companion/souvenir";
+import type { Souvenir } from "@/modules/companion/souvenir";
 import { useGurumiBag } from "@/modules/companion/useGurumiBag";
 
 export interface CompanionProps {
@@ -66,7 +66,7 @@ export default function Companion({
   onFeed,
   souvenir,
 }: CompanionProps) {
-  const { bag, ready, collect, wear } = useGurumiBag();
+  const { bag, ready, collect } = useGurumiBag();
   const [bagOpen, setBagOpen] = useState(false);
   /** 방금 받은 아이템 — 말풍선으로 한 번 알려 준다. */
   const [gotItem, setGotItem] = useState<Souvenir | null>(null);
@@ -83,7 +83,6 @@ export default function Companion({
     // souvenir 객체는 매번 새로 만들어지므로 id·여행 키로만 다시 본다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, souvenirUnlocked, souvenirId, souvenirTrip, collect]);
-  const hat = wornHat(bag);
   /** 간식 = 이 여행지 특산품(souvenir.ts 머리말). 지역을 모르면 주먹밥. */
   const snack = souvenir?.current ?? null;
   const snackEmoji = snack?.emoji ?? "🍙";
@@ -160,7 +159,6 @@ export default function Companion({
           hop={mood === "delighted" && reaction !== "feed"}
           eating={reaction === "feed"}
           snack={snackEmoji}
-          hat={hat?.emoji ?? null}
           className="h-[4.5rem] w-[4.5rem]"
         />
       </button>
@@ -187,9 +185,9 @@ export default function Companion({
         onClick={() => setBagOpen(true)}
         className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
       >
-        🎒 가방{hat ? ` · ${hat.emoji}` : ""}
+        🎒 가방
       </button>
-      {bagOpen && <GurumiBagSheet bag={bag} onWear={wear} onClose={() => setBagOpen(false)} />}
+      {bagOpen && <GurumiBagSheet bag={bag} onClose={() => setBagOpen(false)} />}
       {fed && <span className="shrink-0 text-xs font-semibold text-brand-700">{snackEmoji} 구르미 배부름</span>}
 
       <style>{`

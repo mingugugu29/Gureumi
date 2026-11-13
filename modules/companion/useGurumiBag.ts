@@ -5,7 +5,7 @@
 // 저장소 읽기·쓰기는 전부 try/catch — 시크릿 창·저장 차단이어도 화면은 돈다(가방이 비어 보일 뿐).
 // 다른 탭에서 받은 아이템도 `storage` 이벤트로 따라온다.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BAG_STORAGE_KEY, EMPTY_BAG, parseBag, withSouvenir, withWorn, type GurumiBag } from "./souvenir";
+import { BAG_STORAGE_KEY, EMPTY_BAG, parseBag, withSouvenir, type GurumiBag } from "./souvenir";
 
 /** 저장소를 못 읽으면 null — 부르는 쪽이 "지금 화면의 가방"을 대신 쓴다(빈 가방으로 덮지 않게). */
 function readBag(): GurumiBag | null {
@@ -32,7 +32,6 @@ export interface UseGurumiBag {
   ready: boolean;
   /** 아이템 넣기. 새로 들어갔으면 true. */
   collect: (souvenirId: string, tripKey: string) => boolean;
-  wear: (souvenirId: string | null) => void;
 }
 
 export function useGurumiBag(): UseGurumiBag {
@@ -76,7 +75,6 @@ export function useGurumiBag(): UseGurumiBag {
     (souvenirId: string, tripKey: string) => update((latest) => withSouvenir(latest, souvenirId, tripKey)),
     [update],
   );
-  const wear = useCallback((souvenirId: string | null) => void update((latest) => withWorn(latest, souvenirId)), [update]);
 
-  return { bag, ready, collect, wear };
+  return { bag, ready, collect };
 }

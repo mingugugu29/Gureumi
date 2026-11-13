@@ -40,33 +40,63 @@ export interface CompanionProps {
    *   "예보가 없다"가 아니라 "맑다"는 말이 된다 — 지어내지 않는다.
    */
   condition?: WeatherCondition | null;
+  clearLabel?: string;
+  onClear?: () => void;
+  foodAvailable?: boolean;
+  fed?: boolean;
+  onFeed?: () => void;
 }
 
 export default function Companion({
   view,
   name,
   condition = null,
+  clearLabel,
+  onClear,
+  foodAvailable = false,
+  fed = false,
+  onFeed,
 }: CompanionProps) {
-  /** 쓰다듬었을 때의 짧은 반응. 지나가면 원래 기분으로 돌아간다. */
-  const [poked, setPoked] = useState(false);
+  const [reaction, setReaction] = useState<"poke" | "clear" | "feed" | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const gurumiButton = useRef<HTMLButtonElement>(null);
+  const feedButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
+  useEffect(() => {
+    if (reaction === "clear" && foodAvailable) feedButton.current?.focus();
+  }, [reaction, foodAvailable]);
 
   function poke() {
-    setPoked(true);
+    setReaction("poke");
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setPoked(false), 1600);
+    timer.current = setTimeout(() => setReaction(null), 1600);
   }
 
-  const mood: CompanionMood = poked ? "delighted" : view.mood;
-  const line = poked ? "헤헤, 간지러워" : view.line;
+  function feed() {
+    onFeed?.();
+    gurumiButton.current?.focus();
+    setReaction("feed");
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setReaction(null), 2400);
+  }
+
+  function clear() {
+    onClear?.();
+    setReaction("clear");
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setReaction(null), 2400);
+  }
+
+  const mood: CompanionMood = reaction ? "delighted" : view.mood;
+  const line = reaction === "feed" ? "냠냠! 고마워 🍙" : reaction === "clear" ? "루트 클리어! 간식 주세요 🍙" : reaction === "poke" ? "헤헤, 간지러워" : view.line;
 
   return (
-    <div className="mt-4 flex items-center gap-3 rounded-2xl border border-line bg-surface/70 px-3 py-2.5 shadow-soft backdrop-blur">
+    <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface/70 px-3 py-2.5 shadow-soft backdrop-blur">
       <button
+        ref={gurumiButton}
         type="button"
         onClick={poke}
         aria-label={`${name || "동행"} 쓰다듬기${
@@ -87,10 +117,21 @@ export default function Companion({
       <div className="min-w-0 flex-1">
         {name && <p className="text-xs font-medium text-brand-700">{name}</p>}
         {/* 말풍선 — 꼬리는 왼쪽(캐릭터 쪽)에 붙인다 */}
-        <p className="relative inline-block rounded-xl rounded-bl-sm bg-paper-soft px-3 py-1.5 text-sm text-ink">
+        <p aria-live="polite" className="relative inline-block rounded-xl rounded-bl-sm bg-paper-soft px-3 py-1.5 text-sm text-ink">
           {line}
         </p>
       </div>
+      {clearLabel && (
+        <button type="button" onClick={clear} className="w-full rounded-full bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-brand-700 sm:w-auto">
+          ✓ {clearLabel}
+        </button>
+      )}
+      {foodAvailable && (
+        <button ref={feedButton} type="button" onClick={feed} className="w-full rounded-full bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-brand-700 sm:w-auto">
+          🍙 간식 주기
+        </button>
+      )}
+      {fed && <span className="shrink-0 text-xs font-semibold text-brand-700">🍙 구르미 배부름</span>}
 
       <style>{`
         /* 가만히 있어도 조금씩 뜬다 — 살아 있다는 신호는 이 정도면 충분하다 */

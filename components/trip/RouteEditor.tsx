@@ -40,6 +40,15 @@ import {
 import { draftToQuery } from "@/modules/trip/draft";
 import { mockCandidates } from "@/modules/trip/mock";
 import { stopFromSearch } from "@/modules/trip/placeFromSearch";
+import {
+  applySavedNotes,
+  nextSavedNotes,
+  noteBackupKey,
+  noteStorageKey as noteStorageKeyFor,
+  photoStorageKey,
+  readSavedNotes,
+} from "@/modules/trip/stopNotes";
+import type { NoteSaveResult } from "./StopDetailSheet";
 import type { PlaceSelection } from "@/modules/location/geocode";
 import { dayColor } from "@/modules/map/tripMarkers";
 import { useWeather } from "@/modules/weather/useWeather";
@@ -55,6 +64,7 @@ import StopDetailSheet from "./StopDetailSheet";
 import StopSearchSheet from "./StopSearchSheet";
 import TravelModeToggle from "./TravelModeToggle";
 import Companion from "./Companion";
+import TravelJournal from "./TravelJournal";
 import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
 import TripMap, { type TripMapGroup } from "./TripMap";
@@ -62,6 +72,7 @@ import WeatherBadge from "./WeatherBadge";
 
 export interface RouteEditorProps {
   initialTrip: Trip;
+  recordKey?: string;
   /** 숙소 표시 이름(표지에서 고른 여행지). */
   baseLabel?: string;
   /**
@@ -98,6 +109,7 @@ export interface RouteEditorProps {
 
 export default function RouteEditor({
   initialTrip,
+  recordKey = initialTrip.id,
   baseLabel,
   role = "owner",
   displayName,
@@ -108,6 +120,26 @@ export default function RouteEditor({
 }: RouteEditorProps) {
   const router = useRouter();
   const [trip, setTrip] = useState<Trip>(initialTrip);
+  // 장소 메모는 Supabase 연결 전까지 **이 브라우저에만** 저장한다(modules/trip/stopNotes.ts).
+  //   새로고침해도 남도록 첫 그림 뒤에 저장본을 덮어쓴다. 서버 렌더와 첫 그림이 같아야
+  //   hydration 경고가 안 나므로 useState 초기값이 아니라 effect 에서 읽는다.
+  const noteStorageKey = noteStorageKeyFor(recordKey);
+  useEffect(() => {
+    let raw: string | null;
+    try {
+      raw = localStorage.getItem(noteStorageKey);
+    } catch {
+      return; // 저장소를 못 쓰는 브라우저(차단·사생활 모드) — 원래 메모로 둔다
+    }
+    const { notes } = readSavedNotes(raw);
+    setTrip((current) => ({
+      ...current,
+      days: current.days.map((day) => ({
+        ...day,
+        stops: applySavedNotes(day.stops, notes),
+      })),
+    }));
+  }, [noteStorageKey]);
   const [selection, setSelection] = useState<DaySelection>(
     initialTrip.days[0]?.id ?? ALL_DAYS,
   );
@@ -146,12 +178,15 @@ export default function RouteEditor({
    * boolean 이면 두 번째 담기에서 상태가 안 바뀌어 반응이 안 나온다.
    */
   const [addedAt, setAddedAt] = useState<number | null>(null);
+  const [clearedDays, setClearedDays] = useState<string[]>([]);
+  const [fedDays, setFedDays] = useState<string[]>([]);
 
   const showingAll = selection === ALL_DAYS;
   /** 지금 화면에 보이는 Day들. 전체 보기면 전부. */
   const visibleDays: Day[] = showingAll
     ? trip.days
     : trip.days.filter((d) => d.id === selection);
+  const gameDay = showingAll ? null : visibleDays[0];
 
   const mapGroups: TripMapGroup[] = visibleDays.map((d) => ({
     dayId: d.id,
@@ -319,14 +354,32 @@ export default function RouteEditor({
    * 메모를 고친다. (V6-b — 상세 시트에서만 부른다)
    * 값은 이미 `normalizeNote` 를 거친 것이라 여기서는 그대로 넣는다.
    */
-  function handleNote(dayId: string, stopId: string, note: string | null) {
-    if (!can(role, "stop:note")) return;
+  function handleNote(dayId: string, stopId: string, note: string | null): NoteSaveResult {
+    if (!can(role, "stop:note")) return "denied";
     const day = trip.days.find((d) => d.id === dayId);
-    if (!day) return;
+    if (!day) return "failed";
+    let recovered = false;
+    try {
+      const { serialized, backup } = nextSavedNotes(
+        localStorage.getItem(noteStorageKey),
+        stopId,
+        note,
+      );
+      // 손상된 원본은 지우기 전에 한 번 옮겨 둔다(이미 보관본이 있으면 그대로 둔다).
+      if (backup != null) {
+        const backupKey = noteBackupKey(recordKey);
+        if (localStorage.getItem(backupKey) == null) localStorage.setItem(backupKey, backup);
+        recovered = true;
+      }
+      localStorage.setItem(noteStorageKey, serialized);
+    } catch {
+      return "failed"; // 용량 초과·저장 차단 — 화면 값도 바꾸지 않는다(저장된 척하지 않게)
+    }
     updateStops(
       dayId,
       day.stops.map((s) => (s.id === stopId ? { ...s, note } : s)),
     );
+    return recovered ? "recovered" : "saved";
   }
 
   /**
@@ -470,16 +523,18 @@ export default function RouteEditor({
             preview={rolePreview}
           />
 
-          <DayTabs
-            days={trip.days}
-            selection={selection}
-            weatherByDate={weather.byDate}
-            onSelect={(next) => {
-              setSelection(next);
-              setLastWriteCount(null);
-              setHighlightedStopId(null);
-            }}
-          />
+          {trip.days.length > 1 && <div className="pt-6">
+            <DayTabs
+              days={trip.days}
+              selection={selection}
+              weatherByDate={weather.byDate}
+              onSelect={(next) => {
+                setSelection(next);
+                setLastWriteCount(null);
+                setHighlightedStopId(null);
+              }}
+            />
+          </div>}
 
           {/* 요약 */}
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
@@ -521,7 +576,33 @@ export default function RouteEditor({
 
           {/* 🧪 동행 캐릭터 (G1 시험). 아니다 싶으면 이 한 줄과 `components/trip/Companion.tsx`,
               `modules/companion/` 을 지우면 끝난다 — 다른 기능은 이 캐릭터를 모른다. */}
-          <Companion view={companion} name="구르미" condition={sceneCondition} />
+          <Companion
+            view={companion}
+            name="구르미"
+            condition={sceneCondition}
+            clearLabel={gameDay && gameDay.stops.length >= 2 && can(role, "stop:vote") && !clearedDays.includes(gameDay.id) ? `Day${gameDay.dayIndex} 루트 클리어` : undefined}
+            onClear={() => { if (gameDay) setClearedDays((days) => [...days, gameDay.id]); }}
+            foodAvailable={Boolean(gameDay && clearedDays.includes(gameDay.id) && !fedDays.includes(gameDay.id))}
+            fed={Boolean(gameDay && fedDays.includes(gameDay.id))}
+            onFeed={() => {
+              if (gameDay) setFedDays((days) => [...days, gameDay.id]);
+            }}
+          />
+          {gameDay && gameDay.stops.length < 2 && can(role, "stop:vote") && (
+            <p className="mt-2 text-center text-xs text-muted">방문지 2곳을 담으면 루트를 클리어할 수 있어요.</p>
+          )}
+          {showingAll && can(role, "stop:vote") && (
+            <p className="mt-2 text-center text-xs text-muted">
+              Day 클리어 {clearedDays.length}/{trip.days.length} · 구르미 간식 {fedDays.length}/{trip.days.length} · Day를 선택해 진행하세요
+            </p>
+          )}
+          <TravelJournal
+            recordKey={recordKey}
+            days={trip.days}
+            selectedDayId={gameDay?.id ?? null}
+            author={displayName ?? (role === "owner" ? "주최자" : "나")}
+            canWrite={can(role, "stop:note")}
+          />
 
           {weather.problem && (
             <p className="mt-2 text-xs text-muted-soft">
@@ -674,6 +755,7 @@ export default function RouteEditor({
       {membersOpen && (
         <MemberSheet
           tripId={trip.id}
+          role={role}
           stops={allStops}
           onLeave={(path) => {
             setMembersOpen(false);
@@ -691,7 +773,9 @@ export default function RouteEditor({
           각자 권한을 본다. 보기 전용에게 장소 설명을 숨길 이유가 없다. */}
       {detailTarget && (
         <StopDetailSheet
+          key={detailTarget.stop.id}
           stop={detailTarget.stop}
+          photoKey={photoStorageKey(recordKey, detailTarget.stop.id)}
           dayIndex={detailTarget.day.dayIndex}
           dayDate={detailTarget.day.date ?? ""}
           role={role}

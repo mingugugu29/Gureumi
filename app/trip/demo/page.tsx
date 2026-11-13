@@ -67,6 +67,8 @@ export default async function TripDemoPage({
 
   return (
     <RouteEditor
+      key={draft ? JSON.stringify(draft) : "sample"}
+      recordKey={draft ? JSON.stringify(draft) : "sample"}
       initialTrip={trip}
       baseLabel={draft?.placeName || undefined}
       role={role}

@@ -19,11 +19,11 @@ import {
   isInviteToken,
   joinDenialReason,
 } from "@/modules/party/invite";
-import { findInviteByHash } from "@/modules/party/inviteStore";
-import { checkNickname, createGuestId } from "@/modules/party/identity";
-import { upsertMember } from "@/modules/party/memberStore";
-import { tripPath, tripTitle } from "@/modules/party/tripAccess";
-import { readGuestId, setGuestCookie } from "@/modules/party/guestSession";
+import { checkNickname } from "@/modules/party/identity";
+import { findInviteByHash, findTripTitle, joinTrip, tripPath } from "@/modules/party/partyRepo";
+import { ensureGuest, setGuestCookie } from "@/modules/party/guestSession";
+import { TripStoreError } from "@/lib/tripStore";
+import { storeErrorResponse } from "@/lib/tripApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,7 +76,21 @@ export async function POST(req: Request) {
     );
   }
 
-  const invite = findInviteByHash(await hashInviteToken(token));
+  try {
+    return await join(token, parsed.data.nickname);
+  } catch (error) {
+    // 확인과 참여 사이에 폐기된 링크(DB 함수가 'gone' 으로 막음)는 410 으로 같은 말을 한다
+    if (error instanceof TripStoreError && error.message === "gone") {
+      return NextResponse.json({ error: joinDenialReason("revoked") }, { status: 410 });
+    }
+    if (error instanceof TripStoreError) return storeErrorResponse(error);
+    throw error;
+  }
+}
+
+async function join(token: string, rawNickname: string | undefined) {
+  const tokenHash = await hashInviteToken(token);
+  const invite = await findInviteByHash(tokenHash);
   if (!invite) {
     return NextResponse.json(
       { error: joinDenialReason("unknown") },
@@ -93,7 +107,7 @@ export async function POST(req: Request) {
     );
   }
 
-  if (!tripTitle(invite.tripId)) {
+  if (!(await findTripTitle(invite.tripId))) {
     // 저장소가 비면(dev 재시작) 링크는 남아도 여행을 모를 수 있다
     return NextResponse.json(
       { error: joinDenialReason("unknown") },
@@ -103,16 +117,12 @@ export async function POST(req: Request) {
 
   // 쿠키를 들고 있으면 **그 신원을 이어 쓴다.** 새로 발급하면 같은 사람이 링크를 두 번
   //   누를 때마다 일행 목록에 새 사람이 쌓이고, 먼저 담아 둔 장소·투표가 남의 것이 된다.
-  const guestId = (await readGuestId()) ?? createGuestId();
+  //   쿠키에는 비밀 값, DB·권한에는 그 공개 ID(guestSession 주석)
+  const guest = await ensureGuest();
+  const guestId = guest.id;
 
-  const nickname = checkNickname(parsed.data.nickname ?? "");
-  const member = upsertMember({
-    tripId: invite.tripId,
-    actor: { kind: "guest", id: guestId },
-    displayName: nickname.value,
-    role: invite.role,
-    inviteId: invite.id,
-  });
+  const nickname = checkNickname(rawNickname ?? "");
+  const member = await joinTrip({ invite, tokenHash, guestId, displayName: nickname.value });
 
   // 신원은 **응답 쿠키로만** 나간다. body 에 guestId 를 담지 않는 이유:
   //   화면이 그 값을 알아야 할 일이 없고, 알게 되면 다음 요청에 실어 보내고 싶어진다.
@@ -125,6 +135,6 @@ export async function POST(req: Request) {
       // 이름을 고쳐서 저장했으면 화면이 그 사실을 말해 줄 수 있어야 한다
       nicknameProblem: nickname.problem,
     }),
-    guestId,
+    guest.secret,
   );
 }

@@ -14,7 +14,7 @@
 //   같은 사람이 여행마다 다른 사람이 되어 "내가 담은 곳"을 이어 볼 수 없다.
 import { cookies } from "next/headers";
 import type { NextResponse } from "next/server";
-import { isGuestId } from "./identity";
+import { createGuestId, isGuestId, publicGuestId } from "./identity";
 
 /** 쿠키 이름. 바꿀 땐 여기만 고친다 — 바꾸면 기존 게스트가 전원 로그아웃된다. */
 export const GUEST_COOKIE = "trip_guest";
@@ -52,9 +52,30 @@ function cookieOptions() {
  *   막는다 — 개발자도구나 다른 클라이언트로는 아무 값이나 보낼 수 있다).
  *   우리가 발급한 모양이 아니면 신원이 없는 것으로 본다.
  */
-export async function readGuestId(): Promise<string | null> {
+export async function readGuestSecret(): Promise<string | null> {
   const value = (await cookies()).get(GUEST_COOKIE)?.value;
   return isGuestId(value) ? value : null;
+}
+
+/**
+ * 지금 요청한 사람의 **공개 ID**(identity.ts 의 publicGuestId). 쿠키가 없거나 모양이 틀리면 null.
+ *
+ * 권한 판정·DB 저장·화면 표시는 모두 이 값을 쓴다. 쿠키 값(비밀)은 이 파일 밖으로 나가지 않는다
+ *   — 응답 쿠키로 다시 심을 때만 ensureGuest 가 들고 있다.
+ */
+export async function readGuestId(): Promise<string | null> {
+  const secret = await readGuestSecret();
+  return secret ? publicGuestId(secret) : null;
+}
+
+/**
+ * 신원이 없으면 새로 만든다. `fresh` 가 true 면 부르는 쪽이 응답에 setGuestCookie(res, secret) 를 해야 한다.
+ * 이미 쿠키가 있어도 같은 값을 다시 심어도 된다(수명 연장).
+ */
+export async function ensureGuest(): Promise<{ secret: string; id: string; fresh: boolean }> {
+  const existing = await readGuestSecret();
+  const secret = existing ?? createGuestId();
+  return { secret, id: await publicGuestId(secret), fresh: !existing };
 }
 
 /**
@@ -66,9 +87,9 @@ export async function readGuestId(): Promise<string | null> {
  */
 export function setGuestCookie<T>(
   res: NextResponse<T>,
-  guestId: string,
+  secret: string,
 ): NextResponse<T> {
-  res.cookies.set(GUEST_COOKIE, guestId, {
+  res.cookies.set(GUEST_COOKIE, secret, {
     ...cookieOptions(),
     maxAge: MAX_AGE_SEC,
   });

@@ -21,9 +21,8 @@ import {
   joinDenialReason,
   type InviteStatus,
 } from "@/modules/party/invite";
-import { findInviteByHash } from "@/modules/party/inviteStore";
 import { ROLE_DESCRIPTION, ROLE_LABEL } from "@/modules/party/permissions";
-import { tripTitle } from "@/modules/party/tripAccess";
+import { findInviteByHash, findTripTitle } from "@/modules/party/partyRepo";
 import JoinForm from "@/components/party/JoinForm";
 import AppHeader from "@/components/shell/AppHeader";
 import PageShell from "@/components/shell/PageShell";
@@ -52,13 +51,21 @@ async function verify(token: string): Promise<JoinVerdict> {
   const miss: JoinVerdict = { status: "unknown", trip: null, role: null };
   if (!isInviteToken(token)) return miss;
 
-  const invite = findInviteByHash(await hashInviteToken(token));
-  if (!invite) return miss;
+  // 저장소 오류(연결 끊김 등)는 "없는 링크"로 보여준다 — 도착 화면이 500 으로 깨지면
+  //   받은 사람은 링크를 의심할 길도 없다. 참여 버튼(POST /api/join)이 진짜 이유를 다시 말한다.
+  let invite: Awaited<ReturnType<typeof findInviteByHash>>;
+  let title: string | null;
+  try {
+    invite = await findInviteByHash(await hashInviteToken(token));
+    if (!invite) return miss;
+    title = inviteStatus(invite) === "active" ? await findTripTitle(invite.tripId) : null;
+  } catch {
+    return miss;
+  }
 
   const status = inviteStatus(invite);
   if (status !== "active") return { status, trip: null, role: null };
 
-  const title = tripTitle(invite.tripId);
   if (!title) return miss;
 
   return { status, trip: { title }, role: invite.role };

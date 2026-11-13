@@ -7,7 +7,8 @@
 //
 //   그래서 관문은 하나뿐이다: resolveTripViewer 가 null 이면(모르는 여행) 404.
 import { NextResponse } from "next/server";
-import { listMembers } from "@/modules/party/memberStore";
+import { listMembers } from "@/modules/party/partyRepo";
+import { storeErrorResponse } from "@/lib/tripApi";
 import { resolveTripViewer } from "@/modules/party/tripAccess";
 
 export const runtime = "nodejs";
@@ -18,6 +19,14 @@ export async function GET(
   { params }: { params: Promise<{ tripId: string }> },
 ) {
   const { tripId } = await params;
+  try {
+    return await list(tripId);
+  } catch (error) {
+    return storeErrorResponse(error);
+  }
+}
+
+async function list(tripId: string) {
   const viewer = await resolveTripViewer(tripId);
   if (!viewer) {
     return NextResponse.json({ error: "여행을 찾을 수 없어요" }, { status: 404 });
@@ -27,7 +36,7 @@ export async function GET(
   //   내 이름 자리에 "나"를 넣을 수 있다(votes.ts 의 설계 결정 ①).
   //   그 판정을 클라이언트가 추측하면 안 된다 — 신원은 서버만 안다.
   return NextResponse.json({
-    members: listMembers(tripId),
+    members: await listMembers(tripId),
     me: {
       actor: viewer.actor,
       role: viewer.role,

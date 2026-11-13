@@ -57,6 +57,28 @@ export function isGuestId(value: unknown): value is string {
 }
 
 // ──────────────────────────────────────────────────────────────
+// 공개 ID — 쿠키(비밀)와 화면·DB 에 쓰는 이름(공개)을 나눈다 (2026-11-13, Codex 검증)
+// ──────────────────────────────────────────────────────────────
+//
+// 왜 나누나
+//   쿠키 값(`g_…`)은 **열쇠**다. 그 값을 그대로 일행 목록·투표자·담은 사람에 실어 보내면,
+//   일행 누구나 주최자의 값을 보고 자기 쿠키에 넣어 주최자가 될 수 있다.
+//   그래서 서버는 쿠키를 받으면 **한 방향 해시**로 공개 ID(`p_…`)를 만들어 그것만 쓴다.
+//   DB 의 owner_guest_id · guest_id · voter_key · 담은 사람 모두 공개 ID 다.
+//   공개 ID 를 알아도 쿠키는 거꾸로 만들 수 없고, 쿠키 자리에 넣으면 모양 검사(isGuestId)에서 떨어진다.
+
+const PUBLIC_PREFIX = "p_";
+/** 해시 앞에 붙이는 용도 표시 — 같은 값을 다른 데 해시해도 결과가 겹치지 않게. */
+const PUBLIC_ID_DOMAIN = "gurumi:guest-public:v1:";
+
+/** 쿠키의 게스트 ID(비밀) → 공개 ID. sha256 앞 16바이트를 hex 로. */
+export async function publicGuestId(secret: string): Promise<string> {
+  const data = new TextEncoder().encode(PUBLIC_ID_DOMAIN + secret);
+  const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", data));
+  return PUBLIC_PREFIX + toHex(digest.subarray(0, GUEST_ID_BYTES));
+}
+
+// ──────────────────────────────────────────────────────────────
 // 투표키 — DB stop_votes.voter_key 직렬화
 // ──────────────────────────────────────────────────────────────
 // 로그인 사용자와 게스트를 한 칼럼에 담는다. 두 칼럼으로 나누면

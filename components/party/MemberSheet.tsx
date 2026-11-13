@@ -25,6 +25,11 @@ export interface MemberSheetProps {
    * 화면의 수(방금 담은 것 포함)가 서버보다 최신이다.
    */
   stops: readonly Stop[];
+  /**
+   * 권한 바꾸기 **미리보기**(이 브라우저에만 저장되는 V6-c 목업)를 켤지.
+   * 저장한 여행에서는 끈다 — 서버 권한은 그대로인데 화면만 바뀌면 거짓말이 된다.
+   */
+  rolePreviewOn?: boolean;
   /** 나간 뒤 갈 곳을 부르는 쪽이 정한다(편집기는 router 를 들고 있다). */
   onLeave: (path: string) => void;
   onClose: () => void;
@@ -34,6 +39,7 @@ export default function MemberSheet({
   tripId,
   role,
   stops,
+  rolePreviewOn = true,
   onLeave,
   onClose,
 }: MemberSheetProps) {
@@ -113,7 +119,7 @@ export default function MemberSheet({
           </button>
         </header>
 
-        {role === "owner" && members.length > 0 && (
+        {rolePreviewOn && role === "owner" && members.length > 0 && (
           <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">권한 미리보기 · 선택은 이 브라우저의 표시만 바꿉니다. 실제 일행 권한은 바뀌지 않아요.</p>
         )}
 
@@ -132,8 +138,8 @@ export default function MemberSheet({
                 isMe={sameActor(member.actor, me?.actor ?? null)}
                 voteCount={votesByMember(stops, member)}
                 addedCount={addedByMember(stops, member)}
-                previewRole={previewRoles[member.id]}
-                onRoleChange={role === "owner" && member.role !== "owner" ? (nextRole) => changePreviewRole(member.id, nextRole) : undefined}
+                previewRole={rolePreviewOn ? previewRoles[member.id] : undefined}
+                onRoleChange={rolePreviewOn && role === "owner" && member.role !== "owner" ? (nextRole) => changePreviewRole(member.id, nextRole) : undefined}
               />
             ))}
           </ul>

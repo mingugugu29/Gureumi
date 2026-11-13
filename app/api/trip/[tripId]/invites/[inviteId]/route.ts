@@ -11,7 +11,8 @@
 import { NextResponse } from "next/server";
 import { can } from "@/modules/party/permissions";
 import { resolveTripRole } from "@/modules/party/tripAccess";
-import { revokeInvite } from "@/modules/party/inviteStore";
+import { revokeInvite } from "@/modules/party/partyRepo";
+import { storeErrorResponse } from "@/lib/tripApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,7 +22,14 @@ export async function DELETE(
   { params }: { params: Promise<{ tripId: string; inviteId: string }> },
 ) {
   const { tripId, inviteId } = await params;
+  try {
+    return await revoke(tripId, inviteId);
+  } catch (error) {
+    return storeErrorResponse(error);
+  }
+}
 
+async function revoke(tripId: string, inviteId: string) {
   const role = await resolveTripRole(tripId);
   if (!role) {
     return NextResponse.json({ error: "여행을 찾을 수 없어요" }, { status: 404 });
@@ -34,7 +42,7 @@ export async function DELETE(
   }
 
   // tripId 를 같이 넘긴다 — id 만으로 끊으면 남의 여행 링크도 끊을 수 있다(inviteStore 주석).
-  const invite = revokeInvite(tripId, inviteId);
+  const invite = await revokeInvite(tripId, inviteId);
   if (!invite) {
     return NextResponse.json({ error: "링크를 찾을 수 없어요" }, { status: 404 });
   }

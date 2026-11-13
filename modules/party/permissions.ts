@@ -20,12 +20,16 @@ export type TripAction =
   | "stop:vote" // 👍 투표
   | "stop:reorder" // 순서 변경(드래그)
   | "stop:note" // 메모 남기기
+  // ── 모든 권한(보기 전용 포함) ──
+  //   코멘트는 일정을 바꾸지 않는 **대화**다. 보기 전용도 "여기 좋다"는 말은 할 수 있어야 한다.
+  | "comment:write" // 일행 코멘트 쓰기·내 코멘트 지우기
   // ── owner 전용 ──
   | "stop:delete" // 방문지 삭제
   | "trip:dates" // 날짜·여행지 변경
   | "trip:delete" // 여행 삭제
   | "invite:manage" // 초대링크 발급·폐기
-  | "member:manage"; // 일행 권한 변경·내보내기
+  | "member:manage" // 일행 권한 변경·내보내기
+  | "comment:moderate"; // 남의 코멘트 지우기
 
 /**
  * 권한별 허용 행위.
@@ -46,9 +50,11 @@ const ALLOWED: Record<TripRole, readonly TripAction[]> = {
     "trip:delete",
     "invite:manage",
     "member:manage",
+    "comment:write",
+    "comment:moderate",
   ],
-  editor: ["stop:add", "stop:vote", "stop:reorder", "stop:note"],
-  viewer: [],
+  editor: ["stop:add", "stop:vote", "stop:reorder", "stop:note", "comment:write"],
+  viewer: ["comment:write"],
 };
 
 /** 이 권한으로 그 행위를 해도 되는가. 모든 권한 판정은 이 함수를 통과한다. */
@@ -81,6 +87,8 @@ const ACTION_LABEL: Record<TripAction, string> = {
   "trip:delete": "여행 삭제",
   "invite:manage": "초대 링크 관리",
   "member:manage": "일행 관리",
+  "comment:write": "코멘트 남기기",
+  "comment:moderate": "남의 코멘트 지우기",
 };
 
 /**

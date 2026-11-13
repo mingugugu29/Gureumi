@@ -2,8 +2,8 @@
 //
 // 권한은 **서버가 쿠키로 읽은 신원**으로만 정한다(tripRows.roleForGuest).
 //   주최자도 일행도 아니면 여행이 있는지조차 알려주지 않는다(404).
-// 초대 링크·일행 시트는 아직 메모리 목업(V5)이라 여기서는 숨긴다 — 저장한 여행에 목업
-//   초대를 섞으면 받은 사람이 들어와도 이 여행이 아니라 빈 목업을 보게 된다.
+// 초대 링크·일행·코멘트는 2026-11-13 부터 Supabase 로 돈다(0006). partyMock={false} 는
+//   "목업이 아니다"라는 뜻이고, 편집기는 saved 가 있으면 일행 UI 를 켠다.
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";

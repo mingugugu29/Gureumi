@@ -22,36 +22,25 @@
 // 주소창으로 권한을 바꾸는 장치는 **두지 않는다** — /trip/demo?as= 는 화면 미리보기
 //   전용이고 서버까지 오지 않는다(demo/page.tsx 주석).
 import type { ActorRef, TripRole } from "@/types";
-import { mockTrip, MOCK_OWNER } from "@/modules/trip/mock";
-import { findMember } from "./memberStore";
+import { MOCK_OWNER } from "@/modules/trip/mock";
+import { findMember as findMockMember } from "./memberStore";
 import { readGuestId } from "./guestSession";
+import { MOCK_TRIP_TITLES } from "./mockTrips";
+import { dbFindMember } from "@/lib/partyDb";
+import { savedTripRole, tripKind } from "./partyRepo";
 
-/** 목업 여행의 제목 — 초대받은 사람에게 "무슨 여행에 초대됐는지" 보여주려면 필요하다. */
-const MOCK_TRIP_TITLES: Record<string, string> = {
-  [mockTrip().id]: mockTrip().title,
-  trip_draft: "새 여행",
-};
+// 📈 2026-11-13 — **저장한 여행(uuid)** 은 Supabase 로 판정한다(0006 trip_role).
+//   거기에는 위 ②번(쿠키가 없으면 주최자) 같은 목업 기본값이 **없다.**
+//   쿠키가 없거나, 그 사람이 주최자도 일행도 아니면 null — 여행이 있는지조차 알려주지 않는다.
 
-/** 우리가 아는 여행인가. */
+/** 우리가 아는 목업 여행인가. (저장한 여행은 tripKind 로 본다) */
 export function isKnownTrip(tripId: string): boolean {
   return tripId in MOCK_TRIP_TITLES;
 }
 
-/** 여행 제목. 모르는 여행이면 null. */
+/** 목업 여행 제목. 저장한 여행 제목은 partyRepo.findTripTitle(비동기)로 읽는다. */
 export function tripTitle(tripId: string): string | null {
   return MOCK_TRIP_TITLES[tripId] ?? null;
-}
-
-/**
- * 이 여행을 여는 주소. 참여를 마친 사람을 어디로 보낼지 정한다.
- *
- * ⚠️ 목업: 실제 여행 라우트(`/trip/[id]`)는 V4 에서 Supabase 와 함께 생긴다. 그때까지는
- *   새로 만든 여행(trip_draft)도 샘플 편집기로 보낸다 — 표지에서 만든 여행은 아직
- *   **아무 데도 저장되지 않아서** 다시 열 방법이 없기 때문이다. 들어온 사람에게
- *   "여행이 없다"는 빈 화면을 주는 것보다, 편집기가 어떻게 생겼는지 보여주는 쪽이 낫다.
- */
-export function tripPath(tripId: string): string {
-  return isKnownTrip(tripId) ? "/trip/demo" : "/";
 }
 
 /** 지금 이 요청을 보낸 사람이 이 여행에서 누구인가. */
@@ -78,11 +67,13 @@ export interface TripViewer {
 export async function resolveTripViewer(
   tripId: string,
 ): Promise<TripViewer | null> {
-  if (!isKnownTrip(tripId)) return null;
+  const kind = tripKind(tripId);
+  if (kind === "saved") return resolveSavedViewer(tripId);
+  if (kind !== "mock") return null;
 
   const guestId = await readGuestId();
   if (guestId) {
-    const member = findMember(tripId, { kind: "guest", id: guestId });
+    const member = findMockMember(tripId, { kind: "guest", id: guestId });
     if (member) {
       return {
         role: member.role,
@@ -98,6 +89,24 @@ export async function resolveTripViewer(
     actor: MOCK_OWNER.actor,
     displayName: MOCK_OWNER.displayName,
     joined: false,
+  };
+}
+
+/**
+ * 저장한 여행의 요청자. 쿠키의 게스트가 주최자나 일행일 때만 돌려준다.
+ * 저장소가 연결 안 됐으면 TripStoreError("unconfigured") 를 던진다 — 라우트가 503 으로 바꾼다.
+ */
+async function resolveSavedViewer(tripId: string): Promise<TripViewer | null> {
+  const guestId = await readGuestId();
+  if (!guestId) return null;
+  const role = await savedTripRole(tripId, guestId);
+  if (!role) return null;
+  const member = await dbFindMember(tripId, guestId);
+  return {
+    role,
+    actor: { kind: "guest", id: guestId },
+    displayName: member?.displayName ?? (role === "owner" ? "주최자" : "일행"),
+    joined: true,
   };
 }
 

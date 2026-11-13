@@ -9,7 +9,8 @@
 //   보기 전용이다. 쿠키를 지우는 길이 앱 안에 없으면 개발자도구를 열어야 한다 —
 //   "기능은 앱 화면 안에 있어야 한다"(체크포인트 §5)에 걸린다.
 import { NextResponse } from "next/server";
-import { findMember, removeMember } from "@/modules/party/memberStore";
+import { findMember, removeMember, tripKind } from "@/modules/party/partyRepo";
+import { storeErrorResponse } from "@/lib/tripApi";
 import { resolveTripViewer } from "@/modules/party/tripAccess";
 import { clearGuestCookie } from "@/modules/party/guestSession";
 
@@ -21,6 +22,14 @@ export async function DELETE(
   { params }: { params: Promise<{ tripId: string }> },
 ) {
   const { tripId } = await params;
+  try {
+    return await leave(tripId);
+  } catch (error) {
+    return storeErrorResponse(error);
+  }
+}
+
+async function leave(tripId: string) {
   const viewer = await resolveTripViewer(tripId);
   if (!viewer) {
     return NextResponse.json({ error: "여행을 찾을 수 없어요" }, { status: 404 });
@@ -38,9 +47,15 @@ export async function DELETE(
   // 일행 기록이 없는데도 쿠키가 남아 있는 경우(저장소 초기화·다른 여행의 쿠키)에는
   //   지울 행이 없다. 그래도 **쿠키는 비워 준다** — 사람이 하려던 일은 "이 신원에서
   //   벗어나기"이고, 404 를 주면 영문 모른 채 같은 상태에 갇힌다.
-  const existed = Boolean(findMember(tripId, viewer.actor));
-  if (existed) removeMember(tripId, viewer.actor);
+  const existed = Boolean(await findMember(tripId, viewer.actor));
+  if (existed) await removeMember(tripId, viewer.actor);
 
+  // 저장한 여행에서는 **쿠키를 지우지 않는다.** 쿠키는 이 브라우저의 신원 전체라서,
+  //   지우면 내가 만든 다른 여행(주최자 자리)까지 잃는다. 이 여행의 일행 기록만 지운다.
+  //   (목업에서 쿠키를 지우는 건 "보기 전용으로 갇힌 브라우저"를 풀어 주는 탈출구였다.)
+  if (tripKind(tripId) === "saved") {
+    return NextResponse.json({ left: existed, path: "/trips" });
+  }
   return clearGuestCookie(
     NextResponse.json({ left: existed, path: "/" }),
   );

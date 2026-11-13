@@ -151,3 +151,16 @@ describe("checkNickname", () => {
     expect(checkNickname("주최자").value).toBe("주최자");
   });
 });
+
+describe("publicGuestId — 쿠키(비밀)와 공개 ID 분리", () => {
+  it("is stable, distinct from the secret, and cannot be used as a cookie", async () => {
+    const { publicGuestId: pub, createGuestId: make, isGuestId: valid } = await import("@/modules/party/identity");
+    const secret = make();
+    const a = await pub(secret);
+    expect(a).toBe(await pub(secret));
+    expect(a).not.toContain(secret.slice(2));
+    expect(a).toMatch(/^p_[0-9a-f]{32}$/);
+    expect(valid(a)).toBe(false);
+    expect(await pub(make())).not.toBe(a);
+  });
+});

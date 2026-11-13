@@ -21,6 +21,8 @@ const ALL_ACTIONS: TripAction[] = [
   "trip:delete",
   "invite:manage",
   "member:manage",
+  "comment:write",
+  "comment:moderate",
 ];
 
 const OWNER_ONLY: TripAction[] = [
@@ -29,6 +31,7 @@ const OWNER_ONLY: TripAction[] = [
   "trip:delete",
   "invite:manage",
   "member:manage",
+  "comment:moderate",
 ];
 
 describe("can", () => {
@@ -38,9 +41,9 @@ describe("can", () => {
     }
   });
 
-  it("보기 전용은 아무것도 할 수 없다", () => {
+  it("보기 전용은 코멘트만 남길 수 있다", () => {
     for (const action of ALL_ACTIONS) {
-      expect(can("viewer", action), action).toBe(false);
+      expect(can("viewer", action), action).toBe(action === "comment:write");
     }
   });
 

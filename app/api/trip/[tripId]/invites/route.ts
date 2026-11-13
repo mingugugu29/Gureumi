@@ -18,7 +18,8 @@ import {
   hashInviteToken,
   normalizeInviteLabel,
 } from "@/modules/party/invite";
-import { insertInvite, listInvites } from "@/modules/party/inviteStore";
+import { insertInvite, listInvites } from "@/modules/party/partyRepo";
+import { storeErrorResponse } from "@/lib/tripApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,10 +64,13 @@ export async function GET(
   { params }: { params: Promise<{ tripId: string }> },
 ) {
   const { tripId } = await params;
-  const blocked = await requireInviteManager(tripId);
-  if (blocked) return blocked;
-
-  return NextResponse.json({ invites: listInvites(tripId) });
+  try {
+    const blocked = await requireInviteManager(tripId);
+    if (blocked) return blocked;
+    return NextResponse.json({ invites: await listInvites(tripId) });
+  } catch (error) {
+    return storeErrorResponse(error);
+  }
 }
 
 export async function POST(
@@ -74,6 +78,14 @@ export async function POST(
   { params }: { params: Promise<{ tripId: string }> },
 ) {
   const { tripId } = await params;
+  try {
+    return await issue(req, tripId);
+  } catch (error) {
+    return storeErrorResponse(error);
+  }
+}
+
+async function issue(req: Request, tripId: string) {
   const blocked = await requireInviteManager(tripId);
   if (blocked) return blocked;
 
@@ -101,7 +113,7 @@ export async function POST(
   }
 
   const token = createInviteToken();
-  const invite = insertInvite({
+  const invite = await insertInvite({
     tripId,
     tokenHash: await hashInviteToken(token),
     role: parsed.data.role,

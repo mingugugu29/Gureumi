@@ -14,19 +14,32 @@ import { useEffect, useState } from "react";
 import AddressSearch from "@/components/AddressSearch";
 import type { PlaceSelection } from "@/modules/location/geocode";
 import { searchedPlaceName } from "@/modules/trip/placeFromSearch";
+import type { ImportablePlace } from "@/modules/trip/importPlaces";
+import ImportFromTrips from "./ImportFromTrips";
 
 export interface StopSearchSheetProps {
   /** 어느 Day 에 담는지 — 제목에 쓴다. 전체 보기에서 Day 를 헷갈리면 안 된다. */
   dayIndex: number;
   onPick: (selection: PlaceSelection) => void;
+  /**
+   * 저장한 다른 여행에서 가져오기(2026-11-13). 없으면 그 탭을 그리지 않는다.
+   * 담아도 시트는 닫히지 않는다 — 여러 곳을 연달아 담는 경우가 많다.
+   */
+  importFrom?: {
+    currentTripId: string;
+    existingPlaceIds: ReadonlySet<string>;
+    onImport: (place: ImportablePlace) => void;
+  };
   onClose: () => void;
 }
 
 export default function StopSearchSheet({
   dayIndex,
   onPick,
+  importFrom,
   onClose,
 }: StopSearchSheetProps) {
+  const [tab, setTab] = useState<"search" | "trips">("search");
   /** 고른 장소. 바로 담지 않고 한 번 보여준다 — 자동완성은 엉뚱한 걸 잘 고른다. */
   const [picked, setPicked] = useState<PlaceSelection | null>(null);
 
@@ -57,7 +70,7 @@ export default function StopSearchSheet({
               🔍 Day{dayIndex}에 담을 장소
             </h2>
             <p className="mt-0.5 text-xs text-muted">
-              가게·명소 이름으로 찾아서 바로 담을 수 있어요
+              {tab === "search" ? "가게·명소 이름으로 찾아서 바로 담을 수 있어요" : "저장해 둔 다른 여행의 장소를 골라 담아요"}
             </p>
           </div>
           <button
@@ -70,6 +83,57 @@ export default function StopSearchSheet({
           </button>
         </header>
 
+        {importFrom && (
+          <div
+            role="tablist"
+            aria-label="담는 방법"
+            className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-paper-soft p-1"
+            onKeyDown={(e) => {
+              // 탭 목록 규칙: 좌우 화살표로 옮기고, 옮긴 탭에 초점을 둔다
+              if (e.key !== "ArrowLeft" && e.key !== "ArrowRight" && e.key !== "Home" && e.key !== "End") return;
+              e.preventDefault();
+              const next = e.key === "Home" ? "search" : e.key === "End" ? "trips" : tab === "search" ? "trips" : "search";
+              setTab(next);
+              document.getElementById(`stop-sheet-tab-${next}`)?.focus();
+            }}
+          >
+            {(
+              [
+                ["search", "🔍 검색"],
+                ["trips", "🗂️ 내 여행에서"],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                id={`stop-sheet-tab-${key}`}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                aria-controls="stop-sheet-panel"
+                tabIndex={tab === key ? 0 : -1}
+                onClick={() => setTab(key)}
+                className={`rounded-full px-3 py-1.5 text-sm font-medium transition ${tab === key ? "bg-surface text-ink shadow-soft" : "text-muted"}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div
+          id="stop-sheet-panel"
+          role={importFrom ? "tabpanel" : undefined}
+          aria-labelledby={importFrom ? `stop-sheet-tab-${tab}` : undefined}
+        >
+        {importFrom && tab === "trips" ? (
+          <ImportFromTrips
+            currentTripId={importFrom.currentTripId}
+            dayIndex={dayIndex}
+            existingPlaceIds={importFrom.existingPlaceIds}
+            onImport={importFrom.onImport}
+          />
+        ) : (
+        <>
         <div className="mt-4">
           <AddressSearch
             label="장소 이름"
@@ -106,9 +170,12 @@ export default function StopSearchSheet({
             </div>
           </section>
         )}
+        </>
+        )}
+        </div>
 
         <p className="mt-5 text-xs leading-relaxed text-muted-soft">
-          ⚠️ 지금은 목업이라 새로고침하면 담은 장소가 사라져요. (V4에서 저장 연결)
+          담은 장소는 💾 저장을 눌러야 남아요.
         </p>
       </div>
     </div>

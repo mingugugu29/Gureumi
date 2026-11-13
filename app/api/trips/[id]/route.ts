@@ -2,13 +2,34 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readGuestId } from "@/modules/party/guestSession";
-import { saveTrip } from "@/lib/tripStore";
+import { loadTrip, saveTrip } from "@/lib/tripStore";
+import { roleForGuest } from "@/modules/trip/tripRows";
+import { importableDays } from "@/modules/trip/importPlaces";
 import { readSaveBody, storeErrorResponse } from "@/lib/tripApi";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const idSchema = z.string().uuid();
+
+/**
+ * 다른 여행으로 **장소를 가져오기** 위한 읽기(2026-11-13). 주최자·일행만.
+ * 장소 목록만 준다 — 일행·메모·투표·게스트 ID 는 싣지 않는다(importPlaces 주석).
+ */
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const notFound = () => NextResponse.json({ error: "여행을 찾을 수 없어요.", code: "not_found" }, { status: 404 });
+  if (!idSchema.safeParse(id).success) return notFound();
+  const guestId = await readGuestId();
+  if (!guestId) return notFound();
+  try {
+    const result = await loadTrip(id);
+    if (!result || !roleForGuest(result.loaded, guestId)) return notFound();
+    return NextResponse.json({ id, title: result.trip.title, days: importableDays(result.trip) });
+  } catch (error) {
+    return storeErrorResponse(error);
+  }
+}
 
 export async function PUT(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;

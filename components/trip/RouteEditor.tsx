@@ -329,9 +329,10 @@ export default function RouteEditor({
       // 같은 여행을 두 번 세지 않는 키 = **출발일**(지역별로 따로 센다).
       //   기록 키·저장 id 로 세면 저장하는 순간(초안 키 → uuid)이나 제목을 고칠 때 같은 여행이 ×2 가 된다(Codex 검증).
       //   출발일은 저장·제목 변경에도 그대로이고, 같은 지역에 같은 날 떠나는 여행은 사실상 같은 여행이다.
-      tripKey: souvenirTripKey(`start:${trip.startDate}`),
+      //   샘플 여행은 날짜가 매일 오늘로 옮겨지므로(데모 페이지) 고정 키로 센다 — 안 그러면 날마다 ×N 이 된다.
+      tripKey: recordKey === "sample" ? "sample" : souvenirTripKey(`start:${trip.startDate}`),
     };
-  }, [trip.startDate, trip.endDate, trip.base]);
+  }, [trip.startDate, trip.endDate, trip.base, recordKey]);
 
   /** "여행지·날짜 수정"으로 표지에 되돌릴 현재 값. */
   const editQuery = useMemo(

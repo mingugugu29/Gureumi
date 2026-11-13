@@ -5,7 +5,9 @@ import { categoryFromGoogleTypes } from "@/modules/trip/placeFromSearch";
 import type { MergedCandidate } from "./extractPlaces";
 
 /** 한 번에 장소 검색(유료)을 돌릴 최대 가게 수. 넘는 건 "더 있음"으로만 알린다. */
-export const MAX_LOOKUPS = 25;
+export const MAX_LOOKUPS = 20;
+/** 장소 검색을 한꺼번에 몇 개까지 동시에 보낼지 — 한 번에 몰아 보내 비용·타임아웃이 튀지 않게. */
+export const LOOKUP_CONCURRENCY = 5;
 export const DEFAULT_RADIUS_KM = 20;
 export const MAX_RADIUS_KM = 100;
 
@@ -44,6 +46,15 @@ export interface YoutubePlace {
   distanceM: number;
   /** 주소 없이 이름으로만 찾았다 — 다른 지점일 수 있다. */
   approximate: boolean;
+  /**
+   * 확신이 덜한 이유 한 줄. null 이면 영상 속 이름과 지도 이름이 맞는다.
+   *   · 이름만으로 근처에서 찾음 → 다른 지점일 수 있음
+   *   · 주소로 찾았는데 이름이 다름 → 가게가 바뀌었거나 같은 건물의 다른 곳일 수 있음
+   *   · 주소만 있음 → 그 주소의 장소를 보여 줌
+   */
+  note: string | null;
+  /** 영상 설명란에 적힌 원래 이름(지도 이름과 다를 때 보여 준다). */
+  videoName: string | null;
   videoIds: string[];
   googleMapsUri?: string;
   primaryType?: string;
@@ -65,10 +76,19 @@ export function nearbyYoutubePlaces(
     if (approximate && !(candidate.name && sameStoreName(candidate.name, found.name))) continue;
     const distanceM = Math.round(haversineM(base, found.location));
     if (distanceM > radiusM) continue;
+    const note = approximate
+      ? "주소 없이 이름으로 근처에서 찾았어요 — 다른 지점일 수 있어요."
+      : !candidate.name
+        ? "영상에 주소만 있어 그 주소의 장소를 보여 줘요."
+        : !sameStoreName(candidate.name, found.name)
+          ? `영상 속 이름(${candidate.name})과 지도 이름이 달라요 — 가게가 바뀌었을 수 있어요.`
+          : null;
     const hit = byId.get(found.placeId);
     if (hit) {
       for (const v of candidate.videoIds) if (!hit.videoIds.includes(v)) hit.videoIds.push(v);
       hit.approximate = hit.approximate && approximate;
+      // 같은 장소에 확실한 근거가 하나라도 있으면 그쪽을 믿는다
+      if (note === null) hit.note = null;
       continue;
     }
     byId.set(found.placeId, {
@@ -80,6 +100,8 @@ export function nearbyYoutubePlaces(
       address: found.address,
       distanceM,
       approximate,
+      note,
+      videoName: candidate.name,
       videoIds: [...candidate.videoIds],
       ...(found.googleMapsUri ? { googleMapsUri: found.googleMapsUri } : {}),
       ...(found.primaryType ? { primaryType: found.primaryType } : {}),

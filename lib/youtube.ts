@@ -154,6 +154,8 @@ const TEXT_FIELD_MASK = [
 
 /**
  * 문장 하나 → 가장 맞는 장소 하나. 못 찾으면 null. 같은 문장·같은 근처는 하루 기억한다.
+ * 보관 기간: 이 프로젝트의 Google 장소 정보 규칙(places_cache ≤ 30일, 0001 마이그레이션)보다 훨씬 짧은
+ *   **24시간 메모리**만 쓴다. 화면에는 Google 출처를 함께 표시한다(YoutuberPlaces).
  * near 가 있으면 그 주변을 먼저 본다(locationBias) — 이름만으로 찾을 때 필수다.
  */
 export async function findPlace(query: string, near: LatLng | null): Promise<FoundPlace | null> {

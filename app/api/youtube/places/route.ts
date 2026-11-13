@@ -1,13 +1,15 @@
 // [유튜버 맛집] 한 유튜버의 최근 영상 설명란에서 가게를 뽑아, 기준 위치 근처만 가까운 순으로.
 //
-// 흐름: 영상 100개 제목·설명(YouTube 3 단위) → 규칙으로 가게 뽑기 → 위치 찾기(Google 장소, 최대 25곳, 하루 기억)
+// 흐름: 영상 100개 제목·설명(YouTube 3 단위) → 규칙으로 가게 뽑기 → 위치 찾기(Google 장소, 최대 20곳·5개씩, 하루 기억)
+// 💰 메모리 레이트리밋은 서버리스 인스턴스마다 따로라 비용 상한을 보장하지 못한다 —
+//   진짜 상한은 Google Cloud 콘솔의 API 할당량(Places·YouTube 하루 한도)으로 건다.
 //   → 반경 안만 · 가까운 순. 응답에 영상 제목·id 를 실어 화면이 "○○ 영상에 나온 곳"과 원본 링크를 보여 준다.
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { channelVideos, findPlace, youtubeErrorResponse } from "@/lib/youtube";
 import { extractFromVideos, searchQueryFor } from "@/modules/youtube/extractPlaces";
-import { DEFAULT_RADIUS_KM, MAX_LOOKUPS, MAX_RADIUS_KM, lookupOrder, nearbyYoutubePlaces } from "@/modules/youtube/nearbyPlaces";
+import { DEFAULT_RADIUS_KM, LOOKUP_CONCURRENCY, MAX_LOOKUPS, MAX_RADIUS_KM, lookupOrder, nearbyYoutubePlaces } from "@/modules/youtube/nearbyPlaces";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,8 +41,9 @@ export async function GET(req: Request) {
     const { title, videos } = await channelVideos(channelId);
     const candidates = lookupOrder(extractFromVideos(videos));
     const toLookup = candidates.slice(0, MAX_LOOKUPS);
-    const entries = await Promise.all(
-      toLookup.map(async (candidate) => {
+    // 한꺼번에 20개를 쏘지 않고 5개씩 나눠 보낸다(비용 폭주·타임아웃 방지)
+    type Entry = { candidate: (typeof toLookup)[number]; found: Awaited<ReturnType<typeof findPlace>>; approximate: boolean };
+    const lookupOne = async (candidate: (typeof toLookup)[number]): Promise<Entry> => {
         const q = searchQueryFor(candidate);
         if (!q) return { candidate, found: null, approximate: false };
         try {
@@ -50,8 +53,11 @@ export async function GET(req: Request) {
           if (error instanceof Error && "code" in error && (error as { code: string }).code === "no_places_key") throw error;
           return { candidate, found: null, approximate: q.approximate }; // 한 곳 실패로 전체를 버리지 않는다
         }
-      }),
-    );
+    };
+    const entries: Entry[] = [];
+    for (let i = 0; i < toLookup.length; i += LOOKUP_CONCURRENCY) {
+      entries.push(...(await Promise.all(toLookup.slice(i, i + LOOKUP_CONCURRENCY).map(lookupOne))));
+    }
     const places = nearbyYoutubePlaces(entries, base, radiusKm);
     const titleOf = new Map(videos.map((v) => [v.videoId, v.title]));
     return NextResponse.json({

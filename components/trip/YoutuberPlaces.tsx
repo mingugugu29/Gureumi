@@ -24,6 +24,7 @@ interface FoundPlace {
   address: string;
   distanceM: number;
   approximate: boolean;
+  note: string | null;
   googleMapsUri?: string;
   primaryType?: string;
   videos: Array<{ videoId: string; title: string }>;
@@ -310,9 +311,7 @@ export default function YoutuberPlaces({ base, dayIndex, existingPlaceIds, onImp
                             {done ? "담음 ✓" : "담기"}
                           </button>
                         </div>
-                        {p.approximate && (
-                          <p className="mt-1 text-[11px] text-amber-700">영상에 주소가 없어 이름으로 근처에서 찾았어요 — 다른 지점일 수 있어요.</p>
-                        )}
+                        {p.note && <p className="mt-1 text-[11px] text-amber-700">{p.note}</p>}
                         <ul className="mt-1 space-y-0.5">
                           {p.videos.map((v) => (
                             <li key={v.videoId} className="truncate text-[11px]">
@@ -326,6 +325,17 @@ export default function YoutuberPlaces({ base, dayIndex, existingPlaceIds, onImp
                               </a>
                             </li>
                           ))}
+                          {/* Google 장소 정보 출처 — 지도 없이 장소 이름·주소를 보여 줄 때는 출처를 붙인다 */}
+                          <li className="text-[10px] text-muted-soft">
+                            장소 정보 ·{" "}
+                            {p.googleMapsUri ? (
+                              <a href={p.googleMapsUri} target="_blank" rel="noopener noreferrer" className="underline-offset-2 hover:underline">
+                                Google 지도
+                              </a>
+                            ) : (
+                              "Google 지도"
+                            )}
+                          </li>
                         </ul>
                       </li>
                     );

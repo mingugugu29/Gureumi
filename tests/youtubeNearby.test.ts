@@ -117,3 +117,26 @@ describe("lib/youtube with a fake network", () => {
     expect((init as RequestInit).headers).toMatchObject({ "X-Goog-Api-Key": "test-places-key" });
   });
 });
+
+describe("confidence notes", () => {
+  it("explains why a result might not be the store in the video", () => {
+    const [mismatch] = nearbyYoutubePlaces(
+      [{ candidate: { name: "옛날국수", address: "서울 강남구", videoIds: ["v1"] }, found: found("p1", "스타벅스", 0.01), approximate: false }],
+      base,
+      20,
+    );
+    expect(mismatch.note).toContain("옛날국수");
+    const [addressOnly] = nearbyYoutubePlaces(
+      [{ candidate: { name: null, address: "서울 강남구", videoIds: ["v1"] }, found: found("p2", "어떤 건물", 0.01), approximate: false }],
+      base,
+      20,
+    );
+    expect(addressOnly.note).toContain("주소만");
+    const [exact] = nearbyYoutubePlaces(
+      [{ candidate: { name: "은행골", address: "서울", videoIds: ["v1"] }, found: found("p3", "은행골", 0.01), approximate: false }],
+      base,
+      20,
+    );
+    expect(exact.note).toBeNull();
+  });
+});

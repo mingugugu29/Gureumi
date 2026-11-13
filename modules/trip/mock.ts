@@ -89,6 +89,23 @@ const DAY2: MockStopSeed[] = [
 ];
 
 /** 전주 1박2일 — 일행 2명이 같이 짜는 중인 여행. */
+/**
+ * 샘플 여행을 **startDate 부터** 시작하게 날짜만 옮긴다(2026-11-13).
+ * 샘플이 지난 날짜면 예보가 없어 구르미 뒤 날씨 무대가 비고, 늘 "다녀왔다" 기분이 된다.
+ * 둘러보기 화면에서만 쓴다 — 테스트·다른 곳의 mockTrip() 날짜는 그대로다.
+ */
+export function mockTripStartingOn(startDate: string): Trip {
+  const trip = mockTrip();
+  const [y, m, d] = startDate.split("-").map(Number);
+  const iso = (offset: number) => new Date(Date.UTC(y, m - 1, d + offset)).toISOString().slice(0, 10);
+  return {
+    ...trip,
+    startDate: iso(0),
+    endDate: iso(trip.days.length - 1),
+    days: trip.days.map((day, i) => ({ ...day, date: iso(i) })),
+  };
+}
+
 export function mockTrip(): Trip {
   const days: Day[] = [
     {

@@ -81,23 +81,39 @@ async function fetchOpenMeteo(
     };
   }
 
-  try {
-    const res = await fetchWithTimeout(
-      fetch,
-      openMeteoUrl(lat, lng, range),
-      {},
-      undefined,
-      "Open-Meteo 예보",
-    );
-    if (!res.ok) {
-      return { days: emptyDays(dates), note: `Open-Meteo 응답 오류 (${res.status})` };
+  // 성공한 예보는 잠깐 기억한다 — 새로고침할 때마다 Open-Meteo 가 느리면 날씨 무대가 통째로 비었다(2026-11-13).
+  const url = openMeteoUrl(lat, lng, range);
+  const cached = OPEN_METEO_CACHE.get(url);
+  if (cached && cached.until > Date.now()) return { days: summarizeOpenMeteo(cached.daily, dates) };
+
+  // 한 번 느리거나 끊기면 **한 번 더** 묻는다. 두 번 다 안 되면 그때 "예보 없음"으로 둔다(지어내지 않는다).
+  let lastNote = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetchWithTimeout(fetch, url, {}, undefined, "Open-Meteo 예보");
+      if (!res.ok) {
+        lastNote = `Open-Meteo 응답 오류 (${res.status})`;
+        if (res.status < 500) break; // 요청이 틀린 건 다시 물어도 같다
+        continue;
+      }
+      const json = (await res.json()) as { daily?: OpenMeteoDaily };
+      if (json.daily) {
+        if (OPEN_METEO_CACHE.size > 200) OPEN_METEO_CACHE.clear();
+        OPEN_METEO_CACHE.set(url, { daily: json.daily, until: Date.now() + OPEN_METEO_CACHE_MS });
+      }
+      return { days: summarizeOpenMeteo(json.daily, dates) };
+    } catch (err) {
+      lastNote = (err as Error).message;
     }
-    const json = (await res.json()) as { daily?: OpenMeteoDaily };
-    return { days: summarizeOpenMeteo(json.daily, dates) };
-  } catch (err) {
-    return { days: emptyDays(dates), note: (err as Error).message };
   }
+  return { days: emptyDays(dates), note: lastNote };
 }
+
+/** 같은 위치·기간 예보를 다시 묻지 않는 시간. 예보는 몇 시간 단위로 바뀌므로 30분이면 충분히 새롭다. */
+const OPEN_METEO_CACHE_MS = 30 * 60_000;
+const OPEN_METEO_CACHE: Map<string, { daily: OpenMeteoDaily; until: number }> = ((
+  globalThis as unknown as { __openMeteoCache?: Map<string, { daily: OpenMeteoDaily; until: number }> }
+).__openMeteoCache ??= new Map());
 
 /**
  * 덮어쓰기용 기상청 예보.

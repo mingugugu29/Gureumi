@@ -19,12 +19,17 @@
 //   **연출만** 바뀐다 — 날씨 배지·온도·강수확률은 예보 그대로다(scene.ts 주석).
 import RouteEditor from "@/components/trip/RouteEditor";
 import { queryToDraft } from "@/modules/trip/draft";
-import { mockTrip, tripFromDraft } from "@/modules/trip/mock";
+import { mockTripStartingOn, tripFromDraft } from "@/modules/trip/mock";
 import { isTripRole } from "@/modules/party/permissions";
 import { listMembers } from "@/modules/party/memberStore";
 import { resolveTripViewer } from "@/modules/party/tripAccess";
 import { isWeatherCondition } from "@/modules/weather/scene";
 import type { TripRole } from "@/types";
+
+/** 한국 시간 기준 오늘(YYYY-MM-DD). 서버가 UTC 에서 돌면 한국 아침 9시 전에 하루 전으로 나오는 걸 막는다. */
+function todayInKorea(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
 
 export const metadata = {
   title: "루트 편집기 (목업)",
@@ -52,7 +57,8 @@ export default async function TripDemoPage({
 }) {
   const params = await searchParams;
   const draft = queryToDraft(params);
-  const trip = draft ? tripFromDraft(draft) : mockTrip();
+  // 샘플은 **오늘 출발**로 보여준다 — 지난 날짜면 예보가 없어 날씨 무대가 비어 버린다(mockTripStartingOn 주석).
+  const trip = draft ? tripFromDraft(draft) : mockTripStartingOn(todayInKorea());
 
   // 쿠키로 판정한 진짜 신원. 샘플 여행은 늘 "아는 여행"이라 null 이 오지 않는다.
   const viewer = await resolveTripViewer(trip.id);

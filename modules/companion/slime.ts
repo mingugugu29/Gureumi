@@ -33,6 +33,11 @@ export interface SlimeOptions {
    * 움직임은 무대(GurumiStage)의 CSS 가 `.slime-chew` 에 건다 — 움직임 줄이기 설정을 따르려고.
    */
   chewing?: boolean;
+  /**
+   * 머리에 쓴 소품 — 여행지 아이템 이모지 하나(2026-11-13, 오너: "소품 형식으로 모자를 씌우는 걸로").
+   * SVG 안에 그려서 몸이 눌리거나(씹기) 튀어도 **같이 움직인다.** 쓰면 머리 위 별은 가린다.
+   */
+  hat?: string | null;
 }
 
 /**
@@ -77,6 +82,15 @@ function mouth(mood: CompanionMood): string {
         ? "M31 44h4" // 일자
         : "M30 44q3 3 6 0"; // 살짝
   return `<path d="${d}" style="stroke:rgb(var(--ink))" stroke-width="1.8" stroke-linecap="round" fill="none"/>`;
+}
+
+/**
+ * 머리 위 소품. 정수리(32,12) 위에 살짝 기울여 얹는다 — 똑바로 두면 붙여 놓은 스티커 같다.
+ * 들어오는 값은 souvenir.ts 의 상수 이모지뿐이지만, innerHTML 에 들어가므로 그래도 이스케이프한다.
+ */
+function hatMarkup(emoji: string): string {
+  const safe = emoji.replace(/[&<>"']/g, "");
+  return `<text x="33" y="15.5" text-anchor="middle" font-size="15" transform="rotate(-12 33 10)">${safe}</text>`;
 }
 
 /** 볼 — 젤리 속이 비쳐 보이는 정도로만. */
@@ -135,6 +149,7 @@ export function slimeSvgMarkup(options: SlimeOptions = {}): string {
     decorative = true,
     className = "",
     chewing = false,
+    hat = null,
   } = options;
 
   return [
@@ -149,7 +164,7 @@ export function slimeSvgMarkup(options: SlimeOptions = {}): string {
     `<path d="${BODY_PATH}" fill="url(#gurumi-gel)"/>`,
     SHINE,
     // 우산을 썼으면 별은 안 보인다 — 우산 아래 있는 것이니 그리면 우산을 뚫는다.
-    star && prop !== "umbrella" ? STAR : "",
+    star && prop !== "umbrella" && !hat ? STAR : "",
     CHEEKS,
     // 선글라스를 썼으면 눈은 **그리지 않는다.** 밑에 깔아 두면 짙은 알 뒤로
     //   눈동자가 비쳐서 번져 보인다 — 안 보일 걸 그리면 흐려질 뿐이다.
@@ -158,6 +173,8 @@ export function slimeSvgMarkup(options: SlimeOptions = {}): string {
     // 목도리는 몸·얼굴보다 앞이다 — 두르는 물건이라 뒤에 두면 몸에 먹힌다.
     prop === "scarf" ? SCARF : "",
     mood === "sleepy" ? SLEEP_Z : "",
+    // 모자는 맨 위(마지막)에 — 우산·목도리보다 앞이어야 머리에 얹힌 것으로 보인다
+    hat ? hatMarkup(hat) : "",
     `</svg>`,
   ].join("");
 }

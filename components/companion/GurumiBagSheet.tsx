@@ -1,16 +1,18 @@
 "use client";
 
-// [동행] 구르미 가방 — 여행지마다 모은 아이템 도감. 하나를 골라 구르미 옆에 띄울 수 있다. (2026-11-13)
+// [동행] 구르미 가방 — 모자 고르기 + 여행지 특산품 도감. (2026-11-13)
+//   특산품은 간식으로 먹고 도감에 남는다. 모자는 모은 특산품 수만큼 열린다.
 //
 // body 로 포털을 띄운다 — 편집기 셸은 화면 전환 중 transform 이 걸려서, 그 안의 position:fixed 는
 //   화면이 아니라 셸 기준으로 비뚤게 뜬다(RouteEditor 의 다른 시트들이 셸 밖에 있는 이유와 같다).
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { SOUVENIRS, STAMP_SOUVENIR, souvenirCount, type GurumiBag } from "@/modules/companion/souvenir";
+import { HATS, SOUVENIRS, STAMP_SOUVENIR, collectedCount, hatUnlocked, souvenirCount, type GurumiBag } from "@/modules/companion/souvenir";
 
 export interface GurumiBagSheetProps {
   bag: GurumiBag;
-  onWear: (souvenirId: string | null) => void;
+  /** 모자 쓰기·벗기(같은 걸 다시 누르면 벗는다). */
+  onWear: (hatId: string | null) => void;
   onClose: () => void;
 }
 
@@ -52,7 +54,7 @@ export default function GurumiBagSheet({ bag, onWear, onClose }: GurumiBagSheetP
     };
   }, [onClose]);
 
-  const collected = ENTRIES.filter((s) => souvenirCount(bag, s.id) > 0).length;
+  const collected = collectedCount(bag);
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm lg:items-center" onClick={onClose} role="presentation">
@@ -70,7 +72,7 @@ export default function GurumiBagSheet({ bag, onWear, onClose }: GurumiBagSheetP
               🎒 구르미 가방
             </h2>
             <p className="mt-0.5 text-xs text-muted">
-              여행 첫날 그 지역 아이템을 받아요 · {collected}/{ENTRIES.length} 모음
+              모자를 고르고, 다녀온 여행지 특산품을 모아요
             </p>
           </div>
           <button
@@ -84,45 +86,73 @@ export default function GurumiBagSheet({ bag, onWear, onClose }: GurumiBagSheetP
           </button>
         </header>
 
-        <p className="mt-3 text-xs text-muted">골라 두면 여행이 없을 때도 구르미 옆에 떠 있어요. 여행 중에는 그 여행지 아이템이 먼저예요.</p>
-
-        <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {ENTRIES.map((s) => {
-            const count = souvenirCount(bag, s.id);
-            const worn = bag.worn === s.id;
-            if (count === 0) {
+        <section aria-labelledby="gurumi-hats-title" className="mt-4">
+          <h3 id="gurumi-hats-title" className="text-sm font-semibold text-ink">
+            🎩 모자
+          </h3>
+          <p className="mt-0.5 text-xs text-muted">특산품을 모을수록 새 모자가 열려요. 다시 누르면 벗어요.</p>
+          <ul className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">
+            {HATS.map((h) => {
+              const open = hatUnlocked(h, collected);
+              const worn = bag.worn === h.id;
               return (
-                <li key={s.id} className="rounded-2xl border border-dashed border-line px-3 py-3 text-center">
-                  <p className="text-2xl opacity-40" aria-hidden>
-                    ❓
-                  </p>
-                  <p className="mt-1 text-xs font-medium text-muted-soft">{s.region}</p>
-                  <p className="sr-only">아직 못 받은 아이템</p>
+                <li key={h.id}>
+                  <button
+                    type="button"
+                    disabled={!open}
+                    onClick={() => onWear(h.id)}
+                    aria-pressed={worn}
+                    aria-label={open ? `${h.name} ${worn ? "벗기" : "쓰기"}` : `${h.name} — 특산품 ${h.need}가지를 모으면 열려요`}
+                    className={`w-full rounded-2xl border px-2 py-3 text-center transition disabled:cursor-not-allowed ${worn ? "border-brand-400 bg-brand-50" : open ? "border-line bg-surface hover:border-brand-300" : "border-dashed border-line"}`}
+                  >
+                    <span className={`block text-2xl ${open ? "" : "opacity-30 grayscale"}`} aria-hidden>
+                      {h.emoji}
+                    </span>
+                    <span className="mt-1 block text-[11px] font-semibold text-ink">{h.name}</span>
+                    <span className={`block text-[11px] ${worn ? "font-medium text-brand-700" : "text-muted-soft"}`}>
+                      {worn ? "쓰는 중" : open ? "쓰기" : `🔒 ${h.need}가지`}
+                    </span>
+                  </button>
                 </li>
               );
-            }
-            return (
-              <li key={s.id}>
-                <button
-                  type="button"
-                  onClick={() => onWear(s.id)}
-                  aria-pressed={worn}
-                  className={`w-full rounded-2xl border px-3 py-3 text-center transition ${worn ? "border-brand-400 bg-brand-50" : "border-line bg-surface hover:border-brand-300"}`}
-                >
-                  <span className="block text-2xl" aria-hidden>
+            })}
+          </ul>
+        </section>
+
+        <section aria-labelledby="gurumi-dex-title" className="mt-5">
+          <h3 id="gurumi-dex-title" className="text-sm font-semibold text-ink">
+            🍱 특산품 도감 · {collected}/{ENTRIES.length}
+          </h3>
+          <p className="mt-0.5 text-xs text-muted">여행 첫날 그 지역 특산품을 받아요. 구르미 간식이 바로 그 특산품이에요.</p>
+          <ul className="mt-2 grid grid-cols-3 gap-2">
+            {ENTRIES.map((s) => {
+              const count = souvenirCount(bag, s.id);
+              if (count === 0) {
+                return (
+                  <li key={s.id} className="rounded-2xl border border-dashed border-line px-2 py-3 text-center">
+                    <p className="text-2xl opacity-40" aria-hidden>
+                      ❓
+                    </p>
+                    <p className="mt-1 text-xs font-medium text-muted-soft">{s.region}</p>
+                    <p className="sr-only">아직 못 받은 특산품</p>
+                  </li>
+                );
+              }
+              return (
+                <li key={s.id} className="rounded-2xl border border-line bg-surface px-2 py-3 text-center">
+                  <p className="text-2xl" aria-hidden>
                     {s.emoji}
-                  </span>
-                  <span className="mt-1 block text-xs font-semibold text-ink">{s.name}</span>
-                  <span className="block text-[11px] text-muted">
+                  </p>
+                  <p className="mt-1 text-xs font-semibold text-ink">{s.name}</p>
+                  <p className="text-[11px] text-muted">
                     {s.region}
                     {count > 1 ? ` · ×${count}` : ""}
-                  </span>
-                  <span className={`mt-1 block text-[11px] font-medium ${worn ? "text-brand-700" : "text-muted-soft"}`}>{worn ? "띄우는 중" : "띄우기"}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  </p>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       </div>
     </div>,
     document.body,

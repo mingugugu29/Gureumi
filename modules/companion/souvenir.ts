@@ -1,7 +1,11 @@
 // [동행] 여행지 특색 아이템 — 어느 지역인가 · 지금 띄울까 · 가방. 순수함수(단위 테스트 대상). (2026-11-13)
 //
 // 오너와 정한 것
-//   · 여행 **첫날부터** 그 지역 아이템이 구르미 옆에 떠 있고, 그날 가방에 들어간다.
+//   · 여행 **첫날부터** 그 지역 특산품이 가방(도감)에 들어간다.
+//   · **그 여행지 특산품이 간식이 된다**(오너: "간식으로 변경하지, 특산품을") —
+//     🍙 대신 부산이면 🍢 어묵을 받아먹는다. 그래서 특산품은 전부 먹을 것이다.
+//   · 머리에는 특산품이 아니라 **진짜 모자**를 쓴다(오너 선택). 모자는 모은 특산품 수만큼 열린다(HATS).
+//     (변천: 옆에 둥실 → 특산품을 머리에 → 2026-11-13 진짜 모자 소품)
 //     ("여행 시작하는 날 장착 또는 주변에 떠 있는 것")
 //   · 같은 지역을 또 가면 **개수가 늘어난다**("부산 어묵 ×2") — 중복을 못 받는 아쉬움을 이렇게 푼다.
 //     같은 여행은 몇 번 열어도 한 번만 센다(여행 키로 센다).
@@ -25,7 +29,7 @@ export interface Souvenir {
 }
 
 export const SOUVENIRS: readonly Souvenir[] = [
-  { id: "seoul", region: "서울", name: "남산 자물쇠", emoji: "🔒", center: { lat: 37.5665, lng: 126.978 }, radiusKm: 22 },
+  { id: "seoul", region: "서울", name: "광장시장 빈대떡", emoji: "🥞", center: { lat: 37.5665, lng: 126.978 }, radiusKm: 22 },
   { id: "incheon", region: "인천", name: "차이나타운 짜장면", emoji: "🍜", center: { lat: 37.4563, lng: 126.7052 }, radiusKm: 14 },
   { id: "chuncheon", region: "춘천", name: "닭갈비", emoji: "🍗", center: { lat: 37.8813, lng: 127.7298 }, radiusKm: 18 },
   { id: "gangneung", region: "강릉", name: "안목 커피", emoji: "☕", center: { lat: 37.7519, lng: 128.8761 }, radiusKm: 18 },
@@ -33,20 +37,20 @@ export const SOUVENIRS: readonly Souvenir[] = [
   { id: "daejeon", region: "대전", name: "튀김소보로", emoji: "🥐", center: { lat: 36.3504, lng: 127.3845 }, radiusKm: 18 },
   { id: "jeonju", region: "전주", name: "비빔밥", emoji: "🍲", center: { lat: 35.8242, lng: 127.148 }, radiusKm: 15 },
   { id: "gwangju", region: "광주", name: "떡갈비", emoji: "🍖", center: { lat: 35.1595, lng: 126.8526 }, radiusKm: 16 },
-  { id: "andong", region: "안동", name: "하회탈", emoji: "🎭", center: { lat: 36.5684, lng: 128.7294 }, radiusKm: 20 },
+  { id: "andong", region: "안동", name: "간고등어", emoji: "🐟", center: { lat: 36.5684, lng: 128.7294 }, radiusKm: 20 },
   { id: "daegu", region: "대구", name: "납작만두", emoji: "🥟", center: { lat: 35.8714, lng: 128.6014 }, radiusKm: 20 },
   { id: "gyeongju", region: "경주", name: "황남빵", emoji: "🍘", center: { lat: 35.8562, lng: 129.2247 }, radiusKm: 18 },
   { id: "busan", region: "부산", name: "어묵", emoji: "🍢", center: { lat: 35.1796, lng: 129.0756 }, radiusKm: 22 },
-  { id: "yeosu", region: "여수", name: "밤바다 등대", emoji: "🗼", center: { lat: 34.7604, lng: 127.6622 }, radiusKm: 16 },
+  { id: "yeosu", region: "여수", name: "돌산 갓김치", emoji: "🥬", center: { lat: 34.7604, lng: 127.6622 }, radiusKm: 16 },
   { id: "jeju", region: "제주", name: "감귤", emoji: "🍊", center: { lat: 33.38, lng: 126.55 }, radiusKm: 60 },
 ];
 
-/** 어느 지역에도 안 들 때 — 지역을 지어내지 않고 기념 스탬프를 준다. */
+/** 어느 지역에도 안 들 때 — 지역을 지어내지 않고 기본 간식(주먹밥)을 준다. */
 export const STAMP_SOUVENIR: Souvenir = {
   id: "stamp",
-  region: "어디든",
-  name: "여행 기념 스탬프",
-  emoji: "📮",
+  region: "그 외 지역",
+  name: "주먹밥",
+  emoji: "🍙",
   center: { lat: 0, lng: 0 },
   radiusKm: 0,
 };
@@ -90,7 +94,7 @@ const TRIPS_PER_REGION_MAX = 99;
 export interface GurumiBag {
   /** 지역 id → 그 지역 아이템을 받은 여행 키들(같은 여행 두 번 세지 않으려고). */
   items: Record<string, string[]>;
-  /** 여행이 없을 때 띄워 둘 아이템. null = 안 띄움. */
+  /** 구르미가 쓰고 있는 모자 id(HATS). null = 안 씀. */
   worn: string | null;
 }
 
@@ -111,7 +115,9 @@ export function parseBag(raw: string | null): GurumiBag {
         if (keys.length > 0) items[id] = keys.slice(0, TRIPS_PER_REGION_MAX);
       }
     }
-    const worn = typeof v.worn === "string" && items[v.worn] ? v.worn : null;
+    // 예전 가방은 worn 에 **특산품 id** 가 들어 있었다 — 모자 id 가 아니면 버린다(안 쓴 상태로).
+    const hat = typeof v.worn === "string" ? hatById(v.worn) : null;
+    const worn = hat && hatUnlocked(hat, Object.keys(items).length) ? hat.id : null;
     return { items, worn };
   } catch {
     return EMPTY_BAG;
@@ -125,20 +131,52 @@ export function withSouvenir(bag: GurumiBag, souvenirId: string, tripKey: string
   return { ...bag, items: { ...bag.items, [souvenirId]: [...trips, tripKey] } };
 }
 
-/** 착용 바꾸기. 가방에 없는 건 착용할 수 없다. 같은 걸 다시 고르면 벗는다. */
-export function withWorn(bag: GurumiBag, souvenirId: string | null): GurumiBag {
-  if (souvenirId == null || bag.worn === souvenirId) return { ...bag, worn: null };
-  return bag.items[souvenirId] ? { ...bag, worn: souvenirId } : bag;
+/** 모자 쓰기. 아직 안 열린 모자는 쓸 수 없다. 같은 걸 다시 고르면 벗는다. */
+export function withWorn(bag: GurumiBag, hatId: string | null): GurumiBag {
+  if (hatId == null || bag.worn === hatId) return { ...bag, worn: null };
+  const hat = hatById(hatId);
+  return hat && hatUnlocked(hat, collectedCount(bag)) ? { ...bag, worn: hat.id } : bag;
+}
+
+// ── 모자 ──────────────────────────────────────────────────────────
+
+export interface Hat {
+  id: string;
+  name: string;
+  emoji: string;
+  /** 이만큼 **서로 다른** 특산품을 모으면 열린다. */
+  need: number;
+}
+
+/** 모은 특산품이 늘수록 하나씩 열린다 — 여행을 다닐 이유가 하나 더 생긴다. */
+export const HATS: readonly Hat[] = [
+  { id: "cap", name: "야구 모자", emoji: "🧢", need: 0 },
+  { id: "ribbon", name: "리본", emoji: "🎀", need: 1 },
+  { id: "straw", name: "밀짚모자", emoji: "👒", need: 3 },
+  { id: "tophat", name: "신사 모자", emoji: "🎩", need: 6 },
+  { id: "crown", name: "왕관", emoji: "👑", need: 10 },
+];
+
+export function hatById(id: string): Hat | null {
+  return HATS.find((h) => h.id === id) ?? null;
+}
+
+/** 서로 다른 특산품을 몇 가지 모았나(같은 지역 ×N 은 하나로). */
+export function collectedCount(bag: GurumiBag): number {
+  return Object.keys(bag.items).length;
+}
+
+export function hatUnlocked(hat: Hat, collected: number): boolean {
+  return collected >= hat.need;
+}
+
+/** 지금 쓰고 있는 모자. */
+export function wornHat(bag: GurumiBag): Hat | null {
+  return bag.worn ? hatById(bag.worn) : null;
 }
 
 export function souvenirCount(bag: GurumiBag, souvenirId: string): number {
   return bag.items[souvenirId]?.length ?? 0;
-}
-
-/** 지금 구르미 옆에 띄울 것 — 여행 중이면 그 여행의 아이템, 아니면 착용한 것. */
-export function floatingSouvenir(bag: GurumiBag, current: Souvenir | null, travelling: boolean): Souvenir | null {
-  if (travelling && current) return current;
-  return bag.worn ? souvenirById(bag.worn) : null;
 }
 
 /**

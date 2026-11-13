@@ -29,7 +29,7 @@ import { POKE_LINES, pickLine, type CompanionMood, type CompanionView } from "@/
 import { WEATHER_LABEL, weatherLayer } from "@/modules/companion/stage";
 import GurumiStage from "../companion/GurumiStage";
 import GurumiBagSheet from "../companion/GurumiBagSheet";
-import { floatingSouvenir, type Souvenir } from "@/modules/companion/souvenir";
+import { wornHat, type Souvenir } from "@/modules/companion/souvenir";
 import { useGurumiBag } from "@/modules/companion/useGurumiBag";
 
 export interface CompanionProps {
@@ -83,7 +83,11 @@ export default function Companion({
     // souvenir 객체는 매번 새로 만들어지므로 id·여행 키로만 다시 본다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, souvenirUnlocked, souvenirId, souvenirTrip, collect]);
-  const floating = floatingSouvenir(bag, souvenir?.current ?? null, souvenir?.travelling ?? false);
+  const hat = wornHat(bag);
+  /** 간식 = 이 여행지 특산품(souvenir.ts 머리말). 지역을 모르면 주먹밥. */
+  const snack = souvenir?.current ?? null;
+  const snackEmoji = snack?.emoji ?? "🍙";
+  const snackName = snack && snack.id !== "stamp" ? `${snack.region} ${snack.name}` : "주먹밥";
   const [reaction, setReaction] = useState<"poke" | "clear" | "feed" | "fed" | null>(null);
   /**
    * 몇 번째 말을 보여줄지. 쓰다듬을 때마다 하나씩 넘어간다.
@@ -135,7 +139,7 @@ export default function Companion({
   }
 
   const mood: CompanionMood = reaction ? "delighted" : view.mood;
-  const line = reaction === "feed" ? "냠냠냠…" : reaction === "fed" ? "맛있다! 고마워 🍙" : reaction === "clear" ? "루트 클리어! 간식 주세요 🍙" : reaction === "poke" ? pickLine(POKE_LINES, talk) : gotItem ? `${gotItem.region} ${gotItem.name} 받았다! ${gotItem.emoji}` : pickLine(view.lines, talk);
+  const line = reaction === "feed" ? `${snackName} 냠냠냠…` : reaction === "fed" ? `맛있다! 고마워 ${snackEmoji}` : reaction === "clear" ? `루트 클리어! ${snackName} 주세요 ${snackEmoji}` : reaction === "poke" ? pickLine(POKE_LINES, talk) : gotItem ? `${gotItem.region} ${gotItem.name} 받았다! ${gotItem.emoji}` : pickLine(view.lines, talk);
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface/70 px-3 py-2.5 shadow-soft backdrop-blur">
@@ -155,7 +159,8 @@ export default function Companion({
           star
           hop={mood === "delighted" && reaction !== "feed"}
           eating={reaction === "feed"}
-          souvenir={floating?.emoji ?? null}
+          snack={snackEmoji}
+          hat={hat?.emoji ?? null}
           className="h-[4.5rem] w-[4.5rem]"
         />
       </button>
@@ -174,7 +179,7 @@ export default function Companion({
       )}
       {foodAvailable && (
         <button ref={feedButton} type="button" onClick={feed} className="w-full rounded-full bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-brand-700 sm:w-auto">
-          🍙 간식 주기
+          {snackEmoji} 간식 주기
         </button>
       )}
       <button
@@ -182,10 +187,10 @@ export default function Companion({
         onClick={() => setBagOpen(true)}
         className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
       >
-        🎒 가방{floating ? ` · ${floating.emoji}` : ""}
+        🎒 가방{hat ? ` · ${hat.emoji}` : ""}
       </button>
       {bagOpen && <GurumiBagSheet bag={bag} onWear={wear} onClose={() => setBagOpen(false)} />}
-      {fed && <span className="shrink-0 text-xs font-semibold text-brand-700">🍙 구르미 배부름</span>}
+      {fed && <span className="shrink-0 text-xs font-semibold text-brand-700">{snackEmoji} 구르미 배부름</span>}
 
       <style>{`
         /* 가만히 있어도 조금씩 뜬다 — 살아 있다는 신호는 이 정도면 충분하다 */

@@ -52,8 +52,10 @@ export interface GurumiStageProps {
    *   구르미가 오물오물 씹으며 몸을 눌렀다 폈다 한다. 약 2.4초 — Companion 의 반응 시간과 같다.
    */
   eating?: boolean;
-  /** 구르미 옆에 떠 있는 여행지 아이템(이모지 하나). 없으면 안 띄운다. (2026-11-13) */
-  souvenir?: string | null;
+  /** 먹는 간식 이모지 — 그 여행지 특산품. 없으면 🍙. */
+  snack?: string;
+  /** 구르미가 머리에 쓴 모자(이모지 하나, souvenir.ts 의 HATS). 없으면 안 쓴다. (2026-11-13) */
+  hat?: string | null;
   /** 크기는 **쓰는 쪽이 정한다**(카드와 표지가 다르다). */
   className?: string;
   /** 화면낭독기용 한 줄. 없으면 장식으로 둔다. */
@@ -129,7 +131,8 @@ export default function GurumiStage({
   star = false,
   hop = false,
   eating = false,
-  souvenir = null,
+  snack = "🍙",
+  hat = null,
   className = "",
   label,
 }: GurumiStageProps) {
@@ -184,20 +187,13 @@ export default function GurumiStage({
           "absolute inset-x-[16%] bottom-0 top-[24%] block [&>svg]:h-full [&>svg]:w-full",
           eating ? "stage-chomp" : "",
         ].join(" ")}
-        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star, chewing: eating }) }}
+        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star, chewing: eating, hat }) }}
       />
-
-      {/* 여행지 아이템 — 오른쪽 위에 둥실. 구르미 얼굴을 가리지 않는 자리다. */}
-      {souvenir && (
-        <span aria-hidden className="stage-souvenir absolute right-[2%] top-[30%] text-[0.95rem] leading-none drop-shadow-sm">
-          {souvenir}
-        </span>
-      )}
 
       {/* 간식 — 오른쪽 위에서 포물선으로 떨어져 입(무대 기준 가로 51%·세로 75%)으로 들어간다 */}
       {eating && (
         <span aria-hidden className="stage-snack absolute left-[51%] top-[75%] text-[1.1rem] leading-none">
-          🍙
+          {snack}
         </span>
       )}
 
@@ -300,20 +296,6 @@ export default function GurumiStage({
           }
         }
 
-        /* 아이템은 구르미와 박자를 달리해 천천히 뜬다 — 같이 뜨면 붙어 있는 장식처럼 보인다 */
-        .stage-souvenir {
-          animation: stage-souvenir 2.6s ease-in-out infinite;
-        }
-        @keyframes stage-souvenir {
-          0%,
-          100% {
-            transform: translateY(0) rotate(-6deg);
-          }
-          50% {
-            transform: translateY(-4px) rotate(6deg);
-          }
-        }
-
         /* 🍙 이 날아와 입 속으로 사라진다. 기준점은 간식의 가운데. */
         .stage-snack {
           transform: translate(-50%, -50%);
@@ -374,7 +356,6 @@ export default function GurumiStage({
             opacity: 0.45;
           }
           .stage-hop,
-          .stage-souvenir,
           .stage-chomp,
           .stage-chomp :global(.slime-chew) {
             animation: none;

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   EMPTY_BAG,
   STAMP_SOUVENIR,
-  floatingSouvenir,
+  HATS,
+  collectedCount,
   isTravelling,
+  wornHat,
   parseBag,
   souvenirById,
   souvenirCount,
@@ -45,26 +47,31 @@ describe("bag", () => {
     expect(souvenirCount(bag, "busan")).toBe(2);
   });
 
-  it("wears only collected items and toggles off", () => {
-    const bag = withSouvenir(EMPTY_BAG, "jeju", "t");
-    expect(withWorn(bag, "busan").worn).toBeNull();
-    const worn = withWorn(bag, "jeju");
-    expect(worn.worn).toBe("jeju");
-    expect(withWorn(worn, "jeju").worn).toBeNull();
+  it("unlocks hats by distinct specialties collected and toggles off", () => {
+    expect(withWorn(EMPTY_BAG, "cap").worn).toBe("cap"); // 기본 모자는 처음부터
+    expect(withWorn(EMPTY_BAG, "ribbon").worn).toBeNull(); // 특산품 1가지 필요
+    let bag = withSouvenir(EMPTY_BAG, "jeju", "t1");
+    bag = withSouvenir(bag, "jeju", "t2"); // 같은 지역 ×2 는 1가지
+    expect(collectedCount(bag)).toBe(1);
+    const worn = withWorn(bag, "ribbon");
+    expect(wornHat(worn)?.emoji).toBe("🎀");
+    expect(withWorn(worn, "ribbon").worn).toBeNull();
+    expect(withWorn(bag, "nope").worn).toBeNull();
+    expect(HATS[0].need).toBe(0);
   });
 
   it("parses defensively", () => {
     expect(parseBag("{bad")).toEqual(EMPTY_BAG);
     expect(parseBag(JSON.stringify({ items: { busan: ["a", "a", 3], nowhere: ["x"] }, worn: "nowhere" }))).toEqual({ items: { busan: ["a"] }, worn: null });
-    expect(parseBag(JSON.stringify({ items: { jeju: ["t"] }, worn: "jeju" })).worn).toBe("jeju");
+    // 예전 가방(특산품 id 를 착용)은 모자가 아니므로 벗은 상태로 읽는다
+    expect(parseBag(JSON.stringify({ items: { jeju: ["t"] }, worn: "jeju" })).worn).toBeNull();
+    expect(parseBag(JSON.stringify({ items: { jeju: ["t"] }, worn: "ribbon" })).worn).toBe("ribbon");
+    expect(parseBag(JSON.stringify({ items: {}, worn: "crown" })).worn).toBeNull(); // 안 열린 모자
   });
 
-  it("floats the trip item while travelling, otherwise the worn one", () => {
-    const bag = withWorn(withSouvenir(EMPTY_BAG, "jeju", "t"), "jeju");
-    const busan = souvenirById("busan");
-    expect(floatingSouvenir(bag, busan, true)?.id).toBe("busan");
-    expect(floatingSouvenir(bag, busan, false)?.id).toBe("jeju");
-    expect(floatingSouvenir(EMPTY_BAG, busan, false)).toBeNull();
+  it("every specialty is something Gurumi can eat as a snack", () => {
+    expect(souvenirById("seoul")?.emoji).toBe("🥞");
+    expect(STAMP_SOUVENIR.emoji).toBe("🍙");
   });
 
   it("keeps long draft keys short and stable", () => {
@@ -73,5 +80,31 @@ describe("bag", () => {
     expect(souvenirTripKey(long).length).toBeLessThanOrEqual(40);
     expect(souvenirTripKey("abc")).toBe("abc");
     expect(souvenirTripKey(long + "1")).not.toBe(souvenirTripKey(long));
+  });
+});
+
+describe("hat (2026-11-13)", () => {
+  it("draws the item on Gurumi's head and hides the star", async () => {
+    const { slimeSvgMarkup } = await import("@/modules/companion/slime");
+    const withHat = slimeSvgMarkup({ hat: "🍢" });
+    expect(withHat).toContain(">🍢</text>");
+    expect(withHat).not.toContain("M32 2.5l1.7"); // 별
+    expect(slimeSvgMarkup({})).toContain("M32 2.5l1.7");
+    expect(slimeSvgMarkup({ hat: '<script>"' })).not.toContain("<script>");
+  });
+
+  it("names the catch-all slot clearly", () => {
+    expect(STAMP_SOUVENIR.region).toBe("그 외 지역");
+  });
+});
+
+describe("mockTripStartingOn", () => {
+  it("moves the sample trip to start on the given day", async () => {
+    const { mockTripStartingOn, mockTrip } = await import("@/modules/trip/mock");
+    const t = mockTripStartingOn("2026-12-31");
+    expect(t.startDate).toBe("2026-12-31");
+    expect(t.endDate).toBe("2027-01-01");
+    expect(t.days.map((d) => d.date)).toEqual(["2026-12-31", "2027-01-01"]);
+    expect(mockTrip().startDate).toBe("2026-11-07"); // 원본은 그대로
   });
 });

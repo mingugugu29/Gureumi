@@ -17,6 +17,7 @@
 // 📐 상자는 눈에 안 보이지만 **자리는 차지한다**(`relative`). 비·구름은 그 안에 갇힌다 —
 //    안 그러면 옆 글자 위로 비가 샌다. 그걸 걷어내려고 만든 것이라 되돌아가면 안 된다.
 import { slimeSvgMarkup } from "@/modules/companion/slime";
+import type { GurumiStyle } from "@/modules/companion/gurumiStyle";
 import type { CompanionMood } from "@/modules/companion/mood";
 import type {
   OrbTone,
@@ -54,6 +55,8 @@ export interface GurumiStageProps {
   eating?: boolean;
   /** 먹는 간식 이모지 — 그 여행지 특산품. 없으면 🍙. */
   snack?: string;
+  /** 이 구르미의 모양·색(일행마다 다르다). 없으면 원래 구르미. */
+  gurumi?: GurumiStyle;
   /** 크기는 **쓰는 쪽이 정한다**(카드와 표지가 다르다). */
   className?: string;
   /** 화면낭독기용 한 줄. 없으면 장식으로 둔다. */
@@ -130,6 +133,7 @@ export default function GurumiStage({
   hop = false,
   eating = false,
   snack = "🍙",
+  gurumi,
   className = "",
   label,
 }: GurumiStageProps) {
@@ -184,7 +188,7 @@ export default function GurumiStage({
           "absolute inset-x-[16%] bottom-0 top-[24%] block [&>svg]:h-full [&>svg]:w-full",
           eating ? "stage-chomp" : "",
         ].join(" ")}
-        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star, chewing: eating }) }}
+        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star, chewing: eating, style: gurumi }) }}
       />
 
       {/* 간식 — 오른쪽 위에서 포물선으로 떨어져 입(무대 기준 가로 51%·세로 75%)으로 들어간다 */}

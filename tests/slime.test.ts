@@ -39,7 +39,7 @@ describe("구르미(슬라임) 그림", () => {
 
   it("우산은 **머리 위**다 — 몸보다 먼저 그려야 손잡이가 얼굴을 안 가로지른다(2026-11-05)", () => {
     const svg = slimeSvgMarkup({ prop: "umbrella" });
-    expect(svg.indexOf("#7A3CBB")).toBeLessThan(svg.indexOf("url(#gurumi-gel)"));
+    expect(svg.indexOf("#7A3CBB")).toBeLessThan(svg.indexOf("url(#gurumi-gel-grape)"));
   });
 
   it("우산을 쓰면 별은 안 보인다 — 우산 아래 있는데 그리면 우산을 뚫는다", () => {
@@ -55,7 +55,7 @@ describe("구르미(슬라임) 그림", () => {
 
   it("목도리는 몸보다 앞이다 — 두르는 물건이라 뒤에 두면 몸에 먹힌다", () => {
     const svg = slimeSvgMarkup({ prop: "scarf" });
-    expect(svg.indexOf("#E0607A")).toBeGreaterThan(svg.indexOf("url(#gurumi-gel)"));
+    expect(svg.indexOf("#E0607A")).toBeGreaterThan(svg.indexOf("url(#gurumi-gel-grape)"));
   });
 
   it("별은 끌 수 있다 — 작은 지도 마커에서는 별이 몸만큼 커 보인다", () => {

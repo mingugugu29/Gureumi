@@ -105,6 +105,16 @@ begin
 end;
 $$;
 
+-- ──────────────────────────────────────────────────────────────
+-- 4) 일행마다 다른 구르미(2026-11-13) — "모양:색". 안 고르면 null(앱이 들어온 순서로 기본값).
+-- ──────────────────────────────────────────────────────────────
+alter table trip_members add column if not exists gurumi_style text;
+do $$ begin
+  alter table trip_members add constraint trip_members_gurumi_style_shape
+    check (gurumi_style is null or gurumi_style ~ '^[a-z]{2,12}:[a-z]{2,12}$');
+exception when duplicate_object then null;
+end $$;
+
 revoke all on function trip_role(uuid, text) from public, anon, authenticated;
 revoke all on function join_trip(text, text, text) from public, anon, authenticated;
 grant execute on function trip_role(uuid, text) to service_role;

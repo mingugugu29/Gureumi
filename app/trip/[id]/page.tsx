@@ -12,6 +12,7 @@ import { readGuestId } from "@/modules/party/guestSession";
 import { roleForGuest } from "@/modules/trip/tripRows";
 import { TripStoreError, loadTrip } from "@/lib/tripStore";
 import type { TripMember } from "@/types";
+import { listMembers } from "@/modules/party/partyRepo";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "내 여행" };
@@ -42,7 +43,10 @@ export default async function SavedTripPage({ params }: { params: Promise<{ id: 
   const role = result ? roleForGuest(result.loaded, guestId) : null;
   if (!result || !role) notFound();
 
-  const members: TripMember[] = result.loaded.members.flatMap((m, i) => {
+  // 일행 목록은 일행 API 와 **같은 곳·같은 순서**로 읽는다 — 구르미 기본값이 들어온 순서로 정해져서,
+  //   여기와 일행 시트의 순서가 다르면 내 구르미가 화면마다 달라 보인다. 실패하면 load_trip 의 목록으로.
+  let members: TripMember[] = await listMembers(id).catch(() => [] as TripMember[]);
+  if (members.length === 0) members = result.loaded.members.flatMap((m, i) => {
     const actor = m.guestId ? ({ kind: "guest", id: m.guestId } as const) : m.userId ? ({ kind: "user", id: m.userId } as const) : null;
     return actor ? [{ id: `${id}_${i}`, tripId: id, displayName: m.displayName, actor, role: m.role, joinedAt: m.joinedAt }] : [];
   });

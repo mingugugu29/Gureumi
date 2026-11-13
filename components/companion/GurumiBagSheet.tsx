@@ -1,6 +1,6 @@
 "use client";
 
-// [동행] 구르미 가방 — 여행지 특산품 도감. (2026-11-13)
+// [동행] 구르미 간식창고(옛 이름 "가방") — 여행지 특산품 도감. (2026-11-13, 오너: 이름을 간식창고로)
 //   특산품은 그 여행의 간식이 되고, 받은 것은 여기 남는다. (모자·착용은 오너 요청으로 뺐다)
 //
 // body 로 포털을 띄운다 — 편집기 셸은 화면 전환 중 transform 이 걸려서, 그 안의 position:fixed 는
@@ -67,10 +67,10 @@ export default function GurumiBagSheet({ bag, onClose }: GurumiBagSheetProps) {
         <header className="flex items-start justify-between gap-3">
           <div>
             <h2 id="gurumi-bag-title" className="text-lg font-bold tracking-tightish text-ink">
-              🎒 구르미 가방
+              🧺 구르미 간식창고
             </h2>
             <p className="mt-0.5 text-xs text-muted">
-              다녀온 여행지 특산품을 모아요
+              다녀온 여행지 특산품이 쌓여요 — 구르미 간식이 바로 그 특산품이에요
             </p>
           </div>
           <button

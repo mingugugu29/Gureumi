@@ -157,3 +157,12 @@ describe("sample comments", () => {
     repo.resetMockComments();
   });
 });
+
+describe("comment author gurumi", () => {
+  it("shows each author's own gurumi, or the original one for people who left", () => {
+    const withStyle = [{ ...members[0] }, { ...members[1], gurumi: "cat:mint" }];
+    const views = toCommentViews([comment(other, "a"), comment({ kind: "guest", id: "gone" }, "b")], withStyle, me, "owner");
+    expect(views[0].authorGurumi).toBe("cat:mint");
+    expect(views[1].authorGurumi).toBe("jelly:grape");
+  });
+});

@@ -26,6 +26,7 @@ import {
   dbListMembers,
   dbRemoveMember,
   dbRevokeInvite,
+  dbSetMemberGurumi,
   dbTripRole,
   dbTripTitle,
   partyDbConfigured,
@@ -110,6 +111,14 @@ export async function removeMember(tripId: string, actor: ActorRef): Promise<boo
     return actor.kind === "guest" ? dbRemoveMember(tripId, actor.id) : false;
   }
   return mockMembers.removeMember(tripId, actor) !== null;
+}
+
+/** 내 구르미 바꾸기(2026-11-13). 일행이 아니면 null. */
+export async function setMemberGurumi(tripId: string, actor: ActorRef, gurumi: string): Promise<TripMember | null> {
+  if (tripKind(tripId) === "saved") {
+    return actor.kind === "guest" ? dbSetMemberGurumi(tripId, actor.id, gurumi) : null;
+  }
+  return mockMembers.setMemberGurumi(tripId, actor, gurumi);
 }
 
 /**

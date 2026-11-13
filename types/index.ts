@@ -199,6 +199,8 @@ export interface TripMember {
   actor: ActorRef;
   role: TripRole;
   joinedAt: string;
+  /** 이 사람이 고른 구르미 "모양:색"(modules/companion/gurumiStyle). 안 골랐으면 null — 순서 기본값을 쓴다. */
+  gurumi?: string | null;
 }
 
 /**

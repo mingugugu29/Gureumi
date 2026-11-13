@@ -30,6 +30,7 @@ import { WEATHER_LABEL, weatherLayer } from "@/modules/companion/stage";
 import GurumiStage from "../companion/GurumiStage";
 import GurumiBagSheet from "../companion/GurumiBagSheet";
 import type { Souvenir } from "@/modules/companion/souvenir";
+import type { GurumiStyle } from "@/modules/companion/gurumiStyle";
 import { useGurumiBag } from "@/modules/companion/useGurumiBag";
 
 export interface CompanionProps {
@@ -53,6 +54,8 @@ export interface CompanionProps {
    * tripKey 로 같은 여행을 두 번 세지 않는다.
    */
   souvenir?: { current: Souvenir; unlocked: boolean; travelling: boolean; tripKey: string };
+  /** 내 구르미 모양·색(일행마다 다르다). 없으면 원래 구르미. */
+  gurumi?: GurumiStyle;
 }
 
 export default function Companion({
@@ -65,6 +68,7 @@ export default function Companion({
   fed = false,
   onFeed,
   souvenir,
+  gurumi,
 }: CompanionProps) {
   const { bag, ready, collect } = useGurumiBag();
   const [bagOpen, setBagOpen] = useState(false);
@@ -159,6 +163,7 @@ export default function Companion({
           hop={mood === "delighted" && reaction !== "feed"}
           eating={reaction === "feed"}
           snack={snackEmoji}
+          gurumi={gurumi}
           className="h-[4.5rem] w-[4.5rem]"
         />
       </button>
@@ -185,7 +190,7 @@ export default function Companion({
         onClick={() => setBagOpen(true)}
         className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
       >
-        🎒 가방
+        🧺 간식창고
       </button>
       {bagOpen && <GurumiBagSheet bag={bag} onClose={() => setBagOpen(false)} />}
       {fed && <span className="shrink-0 text-xs font-semibold text-brand-700">{snackEmoji} 구르미 배부름</span>}

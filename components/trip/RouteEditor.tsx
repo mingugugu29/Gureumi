@@ -66,6 +66,8 @@ import TravelModeToggle from "./TravelModeToggle";
 import Companion from "./Companion";
 import TravelJournal from "./TravelJournal";
 import TripComments from "../party/TripComments";
+import { sameActor } from "@/modules/party/identity";
+import { gurumiOf, type GurumiStyle } from "@/modules/companion/gurumiStyle";
 import { isTravelling, souvenirFor, souvenirTripKey, souvenirUnlocked } from "@/modules/companion/souvenir";
 import { stopFromImported, type ImportablePlace } from "@/modules/trip/importPlaces";
 import SaveTripControl from "./SaveTripControl";
@@ -187,6 +189,11 @@ export default function RouteEditor({
   const [searchDayId, setSearchDayId] = useState<string | null>(null);
   /** 일행 목록 시트가 열려 있는지. (V5-c) 초대 시트와 같은 이유로 열 때만 마운트한다. */
   const [membersOpen, setMembersOpen] = useState(false);
+  /** 내 구르미 모양·색 — 일행 목록의 내 자리에서 정한다(일행 시트에서 바꾸면 여기도 바뀐다). */
+  const [myGurumi, setMyGurumi] = useState<GurumiStyle | undefined>(() => {
+    const i = members.findIndex((m) => sameActor(m.actor, me));
+    return i >= 0 ? gurumiOf(members[i].gurumi, i) : undefined;
+  });
   /**
    * 상세 시트를 열어 둔 방문지 id. null 이면 닫힘. (V6-b)
    * 방문지 **객체**가 아니라 id 를 담는 이유: 시트 안에서 투표·메모를 고치면 trip 이
@@ -670,6 +677,7 @@ export default function RouteEditor({
               if (gameDay) setFedDays((days) => [...days, gameDay.id]);
             }}
             souvenir={souvenirInfo}
+            gurumi={myGurumi}
           />
           {gameDay && gameDay.stops.length < 2 && can(role, "stop:vote") && (
             <p className="mt-2 text-center text-xs text-muted">방문지 2곳을 담으면 루트를 클리어할 수 있어요.</p>
@@ -843,6 +851,7 @@ export default function RouteEditor({
           tripId={trip.id}
           role={role}
           rolePreviewOn={!saved}
+          onGurumiChange={setMyGurumi}
           stops={allStops}
           onLeave={(path) => {
             setMembersOpen(false);

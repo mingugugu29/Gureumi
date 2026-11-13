@@ -148,9 +148,10 @@ interface MemberRow {
   guest_id: string | null;
   role: TripRole;
   joined_at: string;
+  gurumi_style: string | null;
 }
 
-const MEMBER_COLUMNS = "id, trip_id, display_name, user_id, guest_id, role, joined_at";
+const MEMBER_COLUMNS = "id, trip_id, display_name, user_id, guest_id, role, joined_at, gurumi_style";
 
 function toMember(row: MemberRow): TripMember {
   return {
@@ -160,6 +161,7 @@ function toMember(row: MemberRow): TripMember {
     actor: row.user_id ? { kind: "user", id: row.user_id } : { kind: "guest", id: row.guest_id as string },
     role: row.role,
     joinedAt: row.joined_at,
+    gurumi: row.gurumi_style,
   };
 }
 
@@ -169,7 +171,9 @@ export async function dbListMembers(tripId: string): Promise<TripMember[]> {
     .from("trip_members")
     .select(MEMBER_COLUMNS)
     .eq("trip_id", tripId)
-    .order("joined_at", { ascending: true });
+    .order("joined_at", { ascending: true })
+    // 같은 시각에 들어온 두 사람의 순서가 요청마다 바뀌면 기본 구르미도 바뀐다 → id 로 한 번 더 고정
+    .order("id", { ascending: true });
   if (error) throw failed(error.message);
   const rows = (data ?? []) as MemberRow[];
   return rows
@@ -184,6 +188,19 @@ export async function dbFindMember(tripId: string, guestId: string): Promise<Tri
     .select(MEMBER_COLUMNS)
     .eq("trip_id", tripId)
     .eq("guest_id", guestId)
+    .maybeSingle();
+  if (error) throw failed(error.message);
+  return data ? toMember(data as MemberRow) : null;
+}
+
+/** 내 구르미 바꾸기. 내 행만(trip_id + guest_id). 바뀐 행이 없으면 null. */
+export async function dbSetMemberGurumi(tripId: string, guestId: string, gurumi: string): Promise<TripMember | null> {
+  const { data, error } = await client()
+    .from("trip_members")
+    .update({ gurumi_style: gurumi })
+    .eq("trip_id", tripId)
+    .eq("guest_id", guestId)
+    .select(MEMBER_COLUMNS)
     .maybeSingle();
   if (error) throw failed(error.message);
   return data ? toMember(data as MemberRow) : null;

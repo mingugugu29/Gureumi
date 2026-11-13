@@ -15,6 +15,8 @@ import { sameActor } from "@/modules/party/identity";
 import { useMembers } from "@/modules/party/useMembers";
 import { addedByMember, votesByMember } from "@/modules/party/votes";
 import MemberRow from "./MemberRow";
+import GurumiPicker from "@/components/companion/GurumiPicker";
+import { formatGurumiStyle, gurumiOf, type GurumiStyle } from "@/modules/companion/gurumiStyle";
 
 export interface MemberSheetProps {
   tripId: string;
@@ -30,6 +32,8 @@ export interface MemberSheetProps {
    * 저장한 여행에서는 끈다 — 서버 권한은 그대로인데 화면만 바뀌면 거짓말이 된다.
    */
   rolePreviewOn?: boolean;
+  /** 내 구르미가 바뀌면 알린다 — 편집기 카드의 구르미도 같이 바뀌어야 한다. */
+  onGurumiChange?: (style: GurumiStyle) => void;
   /** 나간 뒤 갈 곳을 부르는 쪽이 정한다(편집기는 router 를 들고 있다). */
   onLeave: (path: string) => void;
   onClose: () => void;
@@ -40,10 +44,18 @@ export default function MemberSheet({
   role,
   stops,
   rolePreviewOn = true,
+  onGurumiChange,
   onLeave,
   onClose,
 }: MemberSheetProps) {
-  const { members, me, loading, busy, problem, leave } = useMembers(tripId);
+  const { members, me, loading, busy, problem, leave, setGurumi } = useMembers(tripId);
+  const [pickingGurumi, setPickingGurumi] = useState(false);
+  const myIndex = members.findIndex((m) => sameActor(m.actor, me?.actor ?? null));
+  const myGurumi = myIndex >= 0 ? gurumiOf(members[myIndex].gurumi, myIndex) : null;
+
+  async function pickGurumi(next: GurumiStyle) {
+    if (await setGurumi(formatGurumiStyle(next))) onGurumiChange?.(next);
+  }
   /** 나가기를 되묻는 중인지. `confirm()` 은 쓰지 않는다 — 이유는 아래 주석. */
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [previewRoles, setPreviewRoles] = useState<Record<string, TripRole>>({});
@@ -131,10 +143,11 @@ export default function MemberSheet({
           </p>
         ) : (
           <ul className="mt-3">
-            {members.map((member) => (
+            {members.map((member, index) => (
               <MemberRow
                 key={member.id}
                 member={member}
+                gurumi={gurumiOf(member.gurumi, index)}
                 isMe={sameActor(member.actor, me?.actor ?? null)}
                 voteCount={votesByMember(stops, member)}
                 addedCount={addedByMember(stops, member)}
@@ -143,6 +156,22 @@ export default function MemberSheet({
               />
             ))}
           </ul>
+        )}
+
+        {/* 내 구르미 고르기 — 일행 목록에 내 줄이 있을 때만(보기 전용도 된다: 일정을 바꾸지 않는다) */}
+        {myGurumi && (
+          <section className="mt-4 rounded-2xl border border-line bg-surface px-3 py-3">
+            <button
+              type="button"
+              onClick={() => setPickingGurumi((v) => !v)}
+              aria-expanded={pickingGurumi}
+              className="flex w-full items-center justify-between text-sm font-semibold text-ink"
+            >
+              <span>🎨 내 구르미 바꾸기</span>
+              <span aria-hidden className="text-muted">{pickingGurumi ? "접기" : "열기"}</span>
+            </button>
+            {pickingGurumi && <GurumiPicker value={myGurumi} busy={busy} onChange={(next) => void pickGurumi(next)} />}
+          </section>
         )}
 
         {problem && (

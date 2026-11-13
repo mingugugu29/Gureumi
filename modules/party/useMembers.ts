@@ -29,6 +29,8 @@ export interface UseMembersResult {
   problem: string | null;
   /** 나가기. 성공하면 돌아갈 주소를 돌려준다(실패하면 null). */
   leave: () => Promise<string | null>;
+  /** 내 구르미 바꾸기("모양:색"). 성공하면 true. */
+  setGurumi: (gurumi: string) => Promise<boolean>;
 }
 
 /** 서버 응답에서 사람에게 보여줄 한 줄을 뽑는다. (useInvites 와 같은 모양) */
@@ -88,5 +90,32 @@ export function useMembers(tripId: string): UseMembersResult {
     }
   }, [base]);
 
-  return { members, me, loading, busy, problem, leave };
+  const setGurumi = useCallback(
+    async (gurumi: string): Promise<boolean> => {
+      setBusy(true);
+      setProblem(null);
+      try {
+        const res = await fetch(`${base}/me`, {
+          method: "PATCH",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ gurumi }),
+        });
+        if (!res.ok) throw new Error(await errorFrom(res));
+        const json = (await res.json()) as { gurumi: string };
+        // 목록의 내 줄만 바꾼다 — 다시 읽지 않아도 화면이 바로 따라온다
+        setMembers((list) =>
+          list.map((m) => (me && m.actor.kind === me.actor.kind && m.actor.id === me.actor.id ? { ...m, gurumi: json.gurumi } : m)),
+        );
+        return true;
+      } catch (e) {
+        setProblem(e instanceof Error ? e.message : "구르미를 바꾸지 못했어요");
+        return false;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [base, me],
+  );
+
+  return { members, me, loading, busy, problem, leave, setGurumi };
 }

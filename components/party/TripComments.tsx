@@ -8,6 +8,8 @@
 //   여행 코멘트는 몇 초 늦어도 괜찮은 대화라 그 문을 열 이유가 아직 없다.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COMMENT_MAX, commentTimeLabel, type TripCommentView } from "@/modules/party/comments";
+import { DEFAULT_GURUMI, parseGurumiStyle } from "@/modules/companion/gurumiStyle";
+import GurumiAvatar from "@/components/companion/GurumiAvatar";
 
 export interface TripCommentsProps {
   tripId: string;
@@ -138,7 +140,8 @@ export default function TripComments({ tripId }: TripCommentsProps) {
           {comments.map((c) => (
             <li key={c.id} className={`rounded-xl p-3 ${c.mine ? "bg-brand-50" : "bg-paper-soft"}`}>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-muted">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
+                  <GurumiAvatar style={parseGurumiStyle(c.authorGurumi) ?? DEFAULT_GURUMI} className="h-6 w-6" />
                   {c.authorName} · <time dateTime={c.createdAt}>{commentTimeLabel(c.createdAt, now)}</time>
                 </p>
                 {c.canDelete && (

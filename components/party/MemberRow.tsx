@@ -7,6 +7,8 @@
 import type { TripMember, TripRole } from "@/types";
 import { ROLE_LABEL } from "@/modules/party/permissions";
 import { SELF_LABEL } from "@/modules/party/votes";
+import type { GurumiStyle } from "@/modules/companion/gurumiStyle";
+import GurumiAvatar from "@/components/companion/GurumiAvatar";
 
 export interface MemberRowProps {
   member: TripMember;
@@ -16,6 +18,8 @@ export interface MemberRowProps {
   voteCount: number;
   /** 이 사람이 담은 방문지 수. */
   addedCount: number;
+  /** 이 사람의 구르미(고른 것 또는 들어온 순서 기본값). */
+  gurumi: GurumiStyle;
   previewRole?: TripRole;
   onRoleChange?: (role: "editor" | "viewer") => void;
 }
@@ -40,6 +44,7 @@ export default function MemberRow({
   isMe,
   voteCount,
   addedCount,
+  gurumi,
   previewRole,
   onRoleChange,
 }: MemberRowProps) {
@@ -56,15 +61,9 @@ export default function MemberRow({
 
   return (
     <li className="flex items-center gap-3 border-b border-line/60 py-3 last:border-b-0">
-      {/* 이름 첫 글자 동그라미. 사진이 없는 서비스라 글자가 유일한 구분점이다. */}
-      <span
-        aria-hidden
-        className={[
-          "grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold",
-          isMe ? "bg-ink text-paper" : "bg-paper-soft text-muted",
-        ].join(" ")}
-      >
-        {Array.from(member.displayName)[0] ?? "?"}
+      {/* 그 사람의 구르미(2026-11-13) — 예전엔 이름 첫 글자 동그라미였다. 나는 테두리로 구분한다. */}
+      <span className={["grid h-10 w-10 shrink-0 place-items-center rounded-full", isMe ? "ring-2 ring-ink/70" : ""].join(" ")}>
+        <GurumiAvatar style={gurumi} className="h-9 w-9" />
       </span>
 
       <div className="min-w-0 flex-1">

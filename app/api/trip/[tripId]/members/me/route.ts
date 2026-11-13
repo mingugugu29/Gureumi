@@ -9,7 +9,9 @@
 //   보기 전용이다. 쿠키를 지우는 길이 앱 안에 없으면 개발자도구를 열어야 한다 —
 //   "기능은 앱 화면 안에 있어야 한다"(체크포인트 §5)에 걸린다.
 import { NextResponse } from "next/server";
-import { findMember, removeMember, tripKind } from "@/modules/party/partyRepo";
+import { findMember, removeMember, setMemberGurumi, tripKind } from "@/modules/party/partyRepo";
+import { formatGurumiStyle, parseGurumiStyle } from "@/modules/companion/gurumiStyle";
+import { z } from "zod";
 import { storeErrorResponse } from "@/lib/tripApi";
 import { resolveTripViewer } from "@/modules/party/tripAccess";
 import { clearGuestCookie } from "@/modules/party/guestSession";
@@ -59,4 +61,40 @@ async function leave(tripId: string) {
   return clearGuestCookie(
     NextResponse.json({ left: existed, path: "/" }),
   );
+}
+
+// ── 내 구르미 바꾸기 (2026-11-13) ──────────────────────────────────
+// 일행이면 권한과 상관없이 바꿀 수 있다(보기 전용도) — 내 캐릭터일 뿐 일정을 바꾸지 않는다.
+// 바꿀 대상은 주소가 아니라 쿠키가 정한다(위 DELETE 와 같은 이유). 값은 정해진 모양·색 목록 안에서만.
+const gurumiSchema = z.object({ gurumi: z.string().max(40) });
+
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ tripId: string }> },
+) {
+  const { tripId } = await params;
+  try {
+    const viewer = await resolveTripViewer(tripId);
+    if (!viewer) {
+      return NextResponse.json({ error: "여행을 찾을 수 없어요" }, { status: 404 });
+    }
+    let raw: unknown;
+    try {
+      raw = await req.json();
+    } catch {
+      return NextResponse.json({ error: "JSON 형식 오류" }, { status: 400 });
+    }
+    const parsed = gurumiSchema.safeParse(raw);
+    const style = parsed.success ? parseGurumiStyle(parsed.data.gurumi) : null;
+    if (!style) {
+      return NextResponse.json({ error: "고를 수 없는 구르미예요" }, { status: 400 });
+    }
+    const member = await setMemberGurumi(tripId, viewer.actor, formatGurumiStyle(style));
+    if (!member) {
+      return NextResponse.json({ error: "일행으로 참여한 뒤에 고를 수 있어요" }, { status: 404 });
+    }
+    return NextResponse.json({ gurumi: member.gurumi });
+  } catch (error) {
+    return storeErrorResponse(error);
+  }
 }

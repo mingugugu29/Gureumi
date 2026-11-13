@@ -13,6 +13,7 @@
 //   지도에 선다. CSS 변수는 그런 사정이 없고, 다크 모드도 그대로 따라온다.
 import type { CompanionMood } from "./mood";
 import type { StageProp } from "./stage";
+import { DEFAULT_GURUMI, colorById, type GurumiStyle } from "./gurumiStyle";
 
 /** 슬라임을 그릴 때 받는 것. 전부 선택이고, 기본값이 "평소의 구르미"다. */
 export interface SlimeOptions {
@@ -33,6 +34,8 @@ export interface SlimeOptions {
    * 움직임은 무대(GurumiStage)의 CSS 가 `.slime-chew` 에 건다 — 움직임 줄이기 설정을 따르려고.
    */
   chewing?: boolean;
+  /** 일행마다 다른 모양·색(2026-11-13). 없으면 원래 구르미(포도색 젤리). */
+  style?: GurumiStyle;
 }
 
 /**
@@ -47,6 +50,26 @@ export interface SlimeOptions {
  */
 export const BODY_PATH =
   "M32 12c13.5 0 23 14.5 23 27.5 0 3.2-1.6 5.3-4.6 6.4-2.3.9-3.8 1.6-3.8 3.1 0 1.3.6 2.2.6 3.2 0 1.6-1.6 2.3-4.2 2.3H20.9c-2.9 0-4.6-.8-4.6-2.5 0-1.1.6-1.9.6-3 0-1.5-1.5-2.2-3.8-3.1C10.1 44.8 9 42.7 9 39.5 9 26.5 18.5 12 32 12z";
+
+/** 바닥에 퍼진 자락 — 모든 모양이 같이 쓴다. 오른쪽 옆구리(55,39.5)에서 시작해 왼쪽(9,39.5)으로 끝난다. */
+const SKIRT =
+  "c0 3.2-1.6 5.3-4.6 6.4-2.3.9-3.8 1.6-3.8 3.1 0 1.3.6 2.2.6 3.2 0 1.6-1.6 2.3-4.2 2.3H20.9c-2.9 0-4.6-.8-4.6-2.5 0-1.1.6-1.9.6-3 0-1.5-1.5-2.2-3.8-3.1C10.1 44.8 9 42.7 9 39.5";
+
+/** 모양별 몸통 윤곽. jelly 는 원래 구르미 그대로다. */
+const BODY_BY_SHAPE: Record<string, string> = {
+  jelly: BODY_PATH,
+  // 물방울 — 정수리가 뾰족하다
+  drop: `M32 6C38.5 16 55 27 55 39.5${SKIRT}C9 27 25.5 16 32 6z`,
+  // 고양이 — 몸은 젤리, 귀는 따로(EARS) 뒤에 그린다
+  cat: BODY_PATH,
+  // 찹쌀떡 — 납작하고 넓다
+  mochi: `M32 19c14 0 23 9 23 20.5${SKIRT}C9 28 18 19 32 19z`,
+};
+
+/** 고양이 귀 — 몸 뒤에 그려서 머리에서 솟은 것처럼 보이게. */
+function ears(fill: string): string {
+  return `<path d="M15.5 25L14 7.5l13 8z" fill="${fill}"/><path d="M48.5 25L50 7.5l-13 8z" fill="${fill}"/><path d="M17.5 20.5l-.8-8.5 6.4 4.1z" fill="#FFFFFF" opacity="0.35"/><path d="M46.5 20.5l.8-8.5-6.4 4.1z" fill="#FFFFFF" opacity="0.35"/>`;
+}
 
 /** 젤리 표면의 빛 — 왼쪽 위 한 덩이. 이게 없으면 색만 칠한 도형으로 보인다. */
 const SHINE = `<ellipse cx="23" cy="25" rx="6.5" ry="8.5" transform="rotate(-24 23 25)" fill="#FFFFFF" opacity="0.5"/><ellipse cx="41" cy="22.5" rx="2" ry="2.8" transform="rotate(-24 41 22.5)" fill="#FFFFFF" opacity="0.35"/>`;
@@ -80,7 +103,9 @@ function mouth(mood: CompanionMood): string {
 }
 
 /** 볼 — 젤리 속이 비쳐 보이는 정도로만. */
-const CHEEKS = `<ellipse cx="20.5" cy="43" rx="3.4" ry="2.2" fill="#9150D6" opacity="0.35"/><ellipse cx="45.5" cy="43" rx="3.4" ry="2.2" fill="#9150D6" opacity="0.35"/>`;
+function cheeks(tone: string): string {
+  return `<ellipse cx="20.5" cy="43" rx="3.4" ry="2.2" fill="${tone}" opacity="0.35"/><ellipse cx="45.5" cy="43" rx="3.4" ry="2.2" fill="${tone}" opacity="0.35"/>`;
+}
 
 /** 머리 위 별 — 꿈결 톤의 표식. 전 버전(구름)에서 그대로 가져왔다. */
 const STAR = `<path d="M32 2.5l1.7 3.8 4 .5-2.9 2.8.8 4-3.6-2-3.6 2 .8-4L26.3 6.8l4-.5z" fill="#A86BE8"/>`;
@@ -135,22 +160,29 @@ export function slimeSvgMarkup(options: SlimeOptions = {}): string {
     decorative = true,
     className = "",
     chewing = false,
+    style = DEFAULT_GURUMI,
   } = options;
+  // 상수 표에서만 고르므로 바깥 글자가 섞이지 않는다(위 ⚠️ 주석).
+  const color = colorById(style.color);
+  const body = BODY_BY_SHAPE[style.shape] ?? BODY_PATH;
+  // 그라데이션 id 를 색마다 다르게 — 한 화면에 여러 색 구르미가 서면 같은 id 를 서로 덮어쓴다.
+  const gel = `gurumi-gel-${color.id}`;
 
   return [
     `<svg viewBox="0 0 64 64"${className ? ` class="${className}"` : ""} role="img"${decorative ? ' aria-hidden="true"' : ""}>`,
-    `<defs><linearGradient id="gurumi-gel" x1="0" y1="0" x2="0" y2="1">`,
-    `<stop offset="0%" stop-color="#C7A3F2"/><stop offset="62%" stop-color="#B583EC"/><stop offset="100%" stop-color="#9150D6"/>`,
+    `<defs><linearGradient id="${gel}" x1="0" y1="0" x2="0" y2="1">`,
+    `<stop offset="0%" stop-color="${color.stops[0]}"/><stop offset="62%" stop-color="${color.stops[1]}"/><stop offset="100%" stop-color="${color.stops[2]}"/>`,
     `</linearGradient></defs>`,
     // 바닥 그림자 — 슬라임이 바닥에 **닿아 있다**는 걸 말해 준다. 돔만 있으면 또 떠 보인다.
     `<ellipse cx="32" cy="55.5" rx="20" ry="2.6" style="fill:rgb(var(--ink))" opacity="0.14"/>`,
     // 우산은 몸보다 **뒤**다 — 손잡이를 몸이 가려 줘야 얼굴을 안 가로지른다(위 주석 ③).
     prop === "umbrella" ? UMBRELLA : "",
-    `<path d="${BODY_PATH}" fill="url(#gurumi-gel)"/>`,
+    style.shape === "cat" ? ears(color.stops[1]) : "",
+    `<path d="${body}" fill="url(#${gel})"/>`,
     SHINE,
     // 우산을 썼으면 별은 안 보인다 — 우산 아래 있는 것이니 그리면 우산을 뚫는다.
-    star && prop !== "umbrella" ? STAR : "",
-    CHEEKS,
+    star && prop !== "umbrella" && style.shape !== "cat" ? STAR : "",
+    cheeks(color.stops[2]),
     // 선글라스를 썼으면 눈은 **그리지 않는다.** 밑에 깔아 두면 짙은 알 뒤로
     //   눈동자가 비쳐서 번져 보인다 — 안 보일 걸 그리면 흐려질 뿐이다.
     prop === "sunglasses" ? SUNGLASSES : eyes(chewing ? "delighted" : mood),

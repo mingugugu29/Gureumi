@@ -10,6 +10,7 @@
 import type { ActorRef, TripMember, TripRole } from "@/types";
 import { can } from "./permissions";
 import { sameActor } from "./identity";
+import { DEFAULT_GURUMI, formatGurumiStyle, gurumiOf } from "@/modules/companion/gurumiStyle";
 
 export const COMMENT_MAX = 500;
 /** 한 번에 보여주는 최근 코멘트 수. 넘으면 오래된 것부터 안 보인다. */
@@ -31,6 +32,8 @@ export interface TripCommentView {
   body: string;
   createdAt: string;
   authorName: string;
+  /** 쓴 사람의 구르미 "모양:색" — 코멘트 옆에 작게 그린다. 나간 사람은 원래 구르미. */
+  authorGurumi: string;
   mine: boolean;
   canDelete: boolean;
 }
@@ -59,13 +62,15 @@ export function toCommentViews(
   role: TripRole,
 ): TripCommentView[] {
   return comments.map((c) => {
-    const author = members.find((m) => sameActor(m.actor, c.author));
+    const authorIndex = members.findIndex((m) => sameActor(m.actor, c.author));
+    const author = authorIndex >= 0 ? members[authorIndex] : undefined;
     const mine = sameActor(c.author, viewer);
     return {
       id: c.id,
       body: c.body,
       createdAt: c.createdAt,
       authorName: mine ? "나" : (author?.displayName ?? LEFT_MEMBER_NAME),
+      authorGurumi: formatGurumiStyle(author ? gurumiOf(author.gurumi, authorIndex) : DEFAULT_GURUMI),
       mine,
       canDelete: canDeleteComment(c, viewer, role),
     };

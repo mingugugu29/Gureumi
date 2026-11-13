@@ -29,6 +29,7 @@ interface MemberRow {
   inviteId: string | null;
   joinedAt: string;
   lastSeenAt: string | null;
+  gurumi: string | null;
 }
 
 /**
@@ -59,6 +60,7 @@ function seedRows(): MemberRow[] {
     // 가입 순서가 보이도록 하루씩 벌려 둔다. 목록 정렬이 도는지 눈으로 확인된다.
     joinedAt: new Date(Date.UTC(2026, 9, 29 + i)).toISOString(),
     lastSeenAt: null,
+    gurumi: null,
   }));
 }
 
@@ -75,6 +77,7 @@ function toMember(row: MemberRow): TripMember {
       : { kind: "guest", id: row.guestId as string },
     role: row.role,
     joinedAt: row.joinedAt,
+    gurumi: row.gurumi,
   };
 }
 
@@ -132,6 +135,7 @@ export function upsertMember(
     inviteId: input.inviteId ?? null,
     joinedAt: at,
     lastSeenAt: at,
+    gurumi: null,
   };
   rows.push(row);
   return toMember(row);
@@ -178,6 +182,14 @@ export function removeMember(
   if (i < 0) return null;
   if (rows[i].role === "owner") return null;
   return toMember(rows.splice(i, 1)[0]);
+}
+
+/** 내 구르미 바꾸기(2026-11-13). 일행이 아니면 null. 스타일 검사는 부르는 쪽(라우트)이 한다. */
+export function setMemberGurumi(tripId: string, actor: ActorRef, gurumi: string): TripMember | null {
+  const row = rows.find((r) => r.tripId === tripId && isActor(r, actor));
+  if (!row) return null;
+  row.gurumi = gurumi;
+  return toMember(row);
 }
 
 /** 테스트·목업 초기화용. 운영 코드에서 부를 일은 없다. */

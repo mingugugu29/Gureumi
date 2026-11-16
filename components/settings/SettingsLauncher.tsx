@@ -21,13 +21,17 @@ export default function SettingsLauncher({
   // 설정 화면에서는 자기 자신으로 가는 버튼을 띄우지 않는다.
   if (pathname?.startsWith("/settings")) return null;
 
+  // 여행 편집 화면에는 아래에 떠 있는 탭바(TripTabBar)가 있다 — 그 위로 올려 겹치지 않게.
+  //   z 도 시트(z-50)·탭바(z-40) 아래(z-30)로 내려, 시트를 열면 시트가 덮는다. (Codex 디자인 검증 11-16)
+  const aboveTabBar = Boolean(pathname?.startsWith("/trip/") && !pathname.startsWith("/trip/new"));
+
   return (
     <Link
       href="/settings"
       aria-label="API 키 설정 열기"
       // 폰에서는 글자를 떼고 44px 원형으로 — 390px 화면에서 "🔑 API 키"는
       //   아래에 붙는 버튼 바와 층이 겹칠 만큼 넓다.
-      className="fixed bottom-5 right-5 z-50 grid h-12 w-12 place-items-center rounded-full border border-line bg-surface/95 text-sm font-medium text-ink-soft shadow-lift backdrop-blur transition hover:border-brand-300 hover:text-ink sm:flex sm:h-auto sm:w-auto sm:items-center sm:gap-2 sm:px-4 sm:py-2.5"
+      className={`fixed ${aboveTabBar ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))]" : "bottom-5"} right-5 z-30 grid h-12 w-12 place-items-center rounded-full border border-line bg-surface/95 text-sm font-medium text-ink-soft shadow-lift backdrop-blur transition hover:border-brand-300 hover:text-ink sm:flex sm:h-auto sm:w-auto sm:items-center sm:gap-2 sm:px-4 sm:py-2.5`}
     >
       <span aria-hidden>🔑</span>
       <span className="hidden sm:inline">API 키</span>

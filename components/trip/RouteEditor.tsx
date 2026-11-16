@@ -679,7 +679,8 @@ export default function RouteEditor({
           />
 
           {/* Day 선택은 모든 탭이 같이 쓴다 — 일정에서 Day2 를 보다 지도로 가면 지도도 Day2. (Codex 0-4) */}
-          {trip.days.length > 1 && <div className="pt-5">
+          {/* 커뮤니티 탭은 Day 와 상관이 없어 Day 선택을 숨긴다 */}
+          {trip.days.length > 1 && tab !== "community" && <div className="pt-5">
             <DayTabs
               days={trip.days}
               selection={selection}

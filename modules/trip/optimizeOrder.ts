@@ -19,6 +19,7 @@ import type { LatLng, Stop } from "@/types";
 import { haversineM } from "@/modules/geo/distance";
 import { sortStops } from "./reorder";
 import { reindex } from "./sortKey";
+import { formatDistance } from "./travel";
 
 /** 완전탐색할 최대 방문지 수. 8! = 40,320 경로 — 가지치기 포함 수 ms 안쪽. */
 export const EXACT_LIMIT = 8;
@@ -36,6 +37,17 @@ export interface OptimizeResult {
   changed: boolean;
   /** 최적이 보장되는 계산이었는가(완전탐색). 휴리스틱이면 false. */
   exact: boolean;
+}
+
+/**
+ * 줄어든 거리 안내 문구. 전·후를 km 로 반올림하면 "1.2km → 1.2km" 처럼 똑같아 보일 수 있어서
+ *   (2026-11-16 미리보기 QA) 줄어든 양을 따로 적는다. 10m 미만은 반올림하면 0m 가 되므로 "10m 미만".
+ */
+export function formatSaving(beforeM: number, afterM: number): string | null {
+  const saved = beforeM - afterM;
+  // 줄지 않았으면 문구 없음 — 화면은 MIN_IMPROVEMENT_M 로 이미 막지만 직접 호출에도 안전하게(Codex 2026-11-16)
+  if (!(saved >= MIN_IMPROVEMENT_M)) return null;
+  return saved < 10 ? "10m 미만 줄었어요" : `${formatDistance(saved)} 줄었어요`;
 }
 
 /** 지점 배열을 순서대로 이은 총거리(m). */

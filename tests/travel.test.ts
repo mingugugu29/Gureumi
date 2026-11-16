@@ -65,6 +65,11 @@ describe("formatDistance", () => {
     expect(formatDistance(1000)).toBe("1.0km");
     expect(formatDistance(3240)).toBe("3.2km");
   });
+
+  it("반올림하면 1000m 가 되는 경계는 km 로", () => {
+    expect(formatDistance(994)).toBe("990m");
+    expect(formatDistance(995)).toBe("1.0km");
+  });
 });
 
 describe("formatDuration", () => {

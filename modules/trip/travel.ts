@@ -59,7 +59,8 @@ export interface MeasuredLeg {
 
 /** 거리 표기. 1km 미만은 10m 단위로 끊는다 — "847m" 는 읽을 가치가 없는 정확도다. */
 export function formatDistance(distanceM: number): string {
-  if (distanceM < 1000) return `${Math.round(distanceM / 10) * 10}m`;
+  // 995m 이상은 10m 단위로 반올림하면 1000m 가 되므로 km 로 넘긴다(Codex 2026-11-16).
+  if (distanceM < 995) return `${Math.round(distanceM / 10) * 10}m`;
   return `${(distanceM / 1000).toFixed(1)}km`;
 }
 

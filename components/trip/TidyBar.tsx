@@ -5,6 +5,7 @@
 // 계산은 modules/trip/optimizeOrder.ts, 상태는 RouteEditor 가 들고 있다. 여기는 그리기만.
 // 거리는 **직선거리**라고 꼭 적는다 — 한국에선 실제 도보·차 경로를 받을 수 없어서
 //   "8.1km" 만 적으면 실제 이동거리로 읽힌다.
+import { formatSaving } from "@/modules/trip/optimizeOrder";
 import { formatDistance } from "@/modules/trip/travel";
 
 export type TidyState =
@@ -37,6 +38,7 @@ export default function TidyBar({ state, onTidy, onUndo }: TidyBarProps) {
             <span className="line-through">{formatDistance(Math.round(state.beforeM))}</span>
             {" → "}
             <strong className="text-ink">{formatDistance(Math.round(state.afterM))}</strong>
+            {formatSaving(state.beforeM, state.afterM) && ` · ${formatSaving(state.beforeM, state.afterM)}`}
           </>
         )}
       </p>

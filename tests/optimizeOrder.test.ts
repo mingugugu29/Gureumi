@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EXACT_LIMIT, optimizeOrder } from "@/modules/trip/optimizeOrder";
+import { EXACT_LIMIT, formatSaving, optimizeOrder } from "@/modules/trip/optimizeOrder";
 import { SORT_KEY_STEP } from "@/modules/trip/sortKey";
 import type { LatLng, Stop } from "@/types";
 import { makePlace, makeStop } from "./helpers";
@@ -139,5 +139,25 @@ describe("optimizeOrder", () => {
     expect(r.afterM).toBeLessThanOrEqual(r.beforeM);
     expect(new Set(ids(r.stops))).toEqual(new Set(ids(stops)));
     expect(ids(r.stops)).toEqual(lngs.slice().sort((a, b) => a - b).map((k) => `L${k}`));
+  });
+});
+
+describe("formatSaving", () => {
+  it("km 반올림이 같아도 줄어든 양을 따로 알려 준다", () => {
+    // 1,234m → 1,190m 은 둘 다 "1.2km" — 줄어든 44m 를 적는다
+    expect(formatSaving(1234, 1190)).toBe("40m 줄었어요");
+  });
+
+  it("10m 미만은 0m 로 보이지 않게 '10m 미만'", () => {
+    expect(formatSaving(1000, 996)).toBe("10m 미만 줄었어요");
+  });
+
+  it("줄지 않았거나 늘었으면 문구가 없다", () => {
+    expect(formatSaving(1000, 1000)).toBeNull();
+    expect(formatSaving(1000, 1200)).toBeNull();
+  });
+
+  it("1km 넘게 줄면 km", () => {
+    expect(formatSaving(2500, 1300)).toBe("1.2km 줄었어요");
   });
 });

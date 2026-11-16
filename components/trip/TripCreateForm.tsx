@@ -11,12 +11,19 @@
 //   지금 타입까지 걷어내면 V4 전에 앱이 통째로 죽는다(체크포인트 §5 "추가 후 제거").
 import { CalendarDays, MapPin, Plane } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { LatLng } from "@/types";
 import AddressSearch from "@/components/AddressSearch";
 import AppHeader from "@/components/shell/AppHeader";
 import PageShell from "@/components/shell/PageShell";
-import MapView from "@/modules/map/MapView";
+import TripCalendar from "./TripCalendar";
+import DayPlanSheet from "./DayPlanSheet";
+import {
+  DRAFT_PLANS_KEY,
+  readDraftPlans,
+  saveDraftPlans,
+  type DraftPlan,
+} from "@/modules/trip/draftPlans";
 import { markDirection } from "@/modules/shell/navDirection";
 import {
   canCreate,
@@ -62,6 +69,31 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
     }
   }, [draft.startDate, draft.endDate]);
 
+  /** 날짜별 "시간 + 장소" 계획 — 일정표를 만들 때 sessionStorage 로 편집기에 넘긴다(modules/trip/draftPlans.ts). */
+  const [plans, setPlans] = useState<DraftPlan[]>([]);
+  /** 일정 팝업을 연 날짜 */
+  const [planDate, setPlanDate] = useState<string | null>(null);
+  /** 오늘(이 기기 시간) — 달력에서 지난 날을 막는다. 서버 렌더와 어긋나지 않게 첫 그림 뒤에 정한다. */
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    const d = new Date();
+    setToday(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+    try {
+      // 고치러 들어왔으면 적어 둔 계획을 불러오고, 새로 만들면 지난 초안의 계획을 지운다(다른 여행에 섞이지 않게)
+      if (initialDraft) setPlans(readDraftPlans(sessionStorage, initialDraft.startDate, initialDraft.endDate));
+      else sessionStorage.removeItem(DRAFT_PLANS_KEY);
+    } catch {
+      /* 저장소를 못 쓰는 브라우저 — 계획 넘기기만 안 된다 */
+    }
+  }, [initialDraft]);
+
+  /** 그 날짜가 몇 번째 Day 인지 */
+  function dayIndexOf(iso: string): number {
+    const [y1, m1, d1] = draft.startDate.split("-").map(Number);
+    const [y2, m2, d2] = iso.split("-").map(Number);
+    return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000) + 1;
+  }
+
   function patch(next: Partial<TripDraft>) {
     setDraft((prev) => ({ ...prev, ...next }));
   }
@@ -95,10 +127,16 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
     if (!ready) return;
     // 편집기는 흐름상 다음 칸이다 — 오른쪽에서 들어오게 방향을 남긴다.
     markDirection("forward");
+    try {
+      saveDraftPlans(sessionStorage, draft.startDate, draft.endDate, plans);
+    } catch {
+      /* 저장소를 못 쓰면 계획 없이 넘어간다 */
+    }
     router.push(`/trip/demo?${draftToQuery(draft).toString()}`);
   }
 
   return (
+    <>
     <PageShell
       header={
         <AppHeader
@@ -131,13 +169,13 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
           </p>
         </header>
 
-        <div className="gap-5 lg:grid lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+        <div className="mx-auto max-w-xl">
           {/* 입력 카드 */}
-          <div className="rounded-2xl border border-line bg-surface p-5 shadow-soft">
+          <div className="glass-card p-5">
             {/* 1. 여행지 */}
             <AddressSearch
               label="여행지"
-              hint="도시·동네·숙소 이름으로 검색하거나, 오른쪽 지도를 클릭하세요."
+              hint="도시·동네·숙소 이름으로 검색하세요."
               onSelect={handlePlaceSelect}
             />
             {draft.base && (
@@ -150,36 +188,18 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
               </p>
             )}
 
-            {/* 2. 날짜 */}
+            {/* 2. 날짜 — 달력에서 바로 기간을 고르고, 고른 날을 누르면 그날 일정 팝업 (2026-11-16 오너) */}
             <div className="mt-5">
-              <label className="text-xs font-medium tracking-tightish text-muted">
-                여행 날짜
-              </label>
-              <div className="mt-1.5 flex items-center gap-2">
-                <input
-                  type="date"
-                  value={draft.startDate}
-                  onChange={(e) => {
-                    const startDate = e.target.value;
-                    // 시작일을 종료일보다 뒤로 옮기면 종료일을 같이 민다
-                    const endDate =
-                      draft.endDate && draft.endDate < startDate
-                        ? startDate
-                        : draft.endDate;
-                    patch({ startDate, endDate });
-                  }}
-                  aria-label="시작일"
-                  className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-400"
-                />
-                <span className="shrink-0 text-muted-soft">~</span>
-                <input
-                  type="date"
-                  value={draft.endDate}
-                  min={draft.startDate || undefined}
-                  onChange={(e) => patch({ endDate: e.target.value })}
-                  aria-label="종료일"
-                  className="w-full rounded-xl border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none focus:border-brand-400"
-                />
+              <p className="text-xs font-medium tracking-tightish text-muted">여행 날짜</p>
+              {/* 오늘을 알기 전(서버 렌더·첫 그림)에는 달력을 그리지 않는다 — 어느 달을 펼칠지 모른다 */}
+              <div className="mt-2 min-h-[22rem]">
+                {today && <TripCalendar
+                  range={{ start: draft.startDate, end: draft.endDate }}
+                  onRangeChange={(r) => patch({ startDate: r.start, endDate: r.end })}
+                  onOpenDay={setPlanDate}
+                  planCount={(iso) => plans.filter((p) => p.date === iso).length}
+                  today={today}
+                />}
               </div>
               {duration && (
                 <p className="mt-2 text-xs text-brand-700">
@@ -234,18 +254,24 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
             </div>
           </div>
 
-          {/* 지도 — 클릭으로도 여행지 지정 */}
-          <div className="mt-5 h-[380px] lg:mt-0 lg:h-[520px]">
-            <MapView
-              anchor={draft.base}
-              radiusM={1500}
-              onAnchorChange={(loc) =>
-                patch({ base: loc, placeName: draft.placeName })
-              }
-            />
-          </div>
+          {/* 지도는 뺐다(2026-11-16 오너: "기간 고를 때 지도는 없어도") — 여행지는 위 검색으로 정한다. */}
         </div>
       </div>
-    </PageShell>
+      </PageShell>
+
+      {/* 그날 일정 팝업 — position:fixed 라 셸 밖(다른 시트들과 같은 이유) */}
+      {planDate && (
+        <DayPlanSheet
+          date={planDate}
+          dayIndex={dayIndexOf(planDate)}
+          plans={plans}
+          onAdd={(time, place) =>
+            setPlans((prev) => [...prev, { id: crypto.randomUUID(), date: planDate, time, place }])
+          }
+          onRemove={(id) => setPlans((prev) => prev.filter((p) => p.id !== id))}
+          onClose={() => setPlanDate(null)}
+        />
+      )}
+    </>
   );
 }

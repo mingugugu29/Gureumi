@@ -223,8 +223,14 @@ export default function StopList({
                 className="min-w-0 flex-1 cursor-pointer text-left"
                 aria-label={`${stop.place.name ?? "이 장소"} 자세히 보기`}
               >
-                <p className="truncate text-sm font-semibold text-ink">
-                  {stop.place.name ?? "이름 없는 장소"}
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  {/* 여행 만들기 달력에서 적은 시각 — 시간이 핵심 숫자라 이름 앞에 둔다 */}
+                  {stop.visitTime && (
+                    <span className="shrink-0 rounded-full bg-paper-soft px-1.5 py-px text-xs font-semibold tabular-nums text-ink-soft">
+                      {stop.visitTime}
+                    </span>
+                  )}
+                  <span className="truncate">{stop.place.name ?? "이름 없는 장소"}</span>
                 </p>
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
                   <span>{CATEGORY_LABEL[stop.place.category] ?? "장소"}</span>

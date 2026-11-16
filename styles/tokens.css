@@ -73,6 +73,21 @@
   color-scheme: light;
 }
 
+/*
+ * 일출 · 일몰 모드(2026-11-16) — 자동 테마에서만 켜진다(<html data-phase>, modules/theme/phase.ts).
+ *   일출 = 라이트 위에 분홍·복숭아 하늘. 일몰 = 다크 위에 주황·보라 노을.
+ *   글자·유리 값은 라이트/다크 그대로 두고 **하늘(배경)만** 바꾼다 — 대비 검증을 다시 깨지 않으려고.
+ */
+:root[data-phase="sunrise"] {
+  --background: #f7ebe7;
+  --sky-top: #f1e0ea;
+  --sky-mid: #f6e6e3;
+  --sky-low: #fbeee2;
+  --sky-bottom: #fff5e9;
+  --cloud: 255 196 214;
+  --glow-warm: 255 200 165;
+}
+
 .dark {
   --background: #0e1014;
   --foreground: #f2f2f7;
@@ -116,4 +131,21 @@
   --glow-warm: 120 80 70;
 
   color-scheme: dark;
+}
+
+/* 일몰 — .dark 뒤에 와야 이긴다(같은 우선순위면 나중 것) */
+.dark[data-phase="sunset"] {
+  --background: #241a33;
+  --sky-top: #1f1a35;
+  --sky-mid: #3a2546;
+  --sky-low: #5e3043;
+  --sky-bottom: #7a3e33;
+  --cloud: 120 80 160;
+  --glow-warm: 200 100 70;
+  /* 노을빛이 밝아 어두운 유리를 더 불투명하게 — 보조 글자 4.5:1 을 지키려고(계산 확인) */
+  --glass-alpha: 0.74;
+  --glass-alpha-strong: 0.84;
+  /* 노을빛 바로 위(가장 나쁜 자리)에서도 4.5:1 — 보조 글자 4.97, 포인트 5.06 */
+  --muted-soft: 176 176 184;
+  --brand-500: 120 182 255;
 }

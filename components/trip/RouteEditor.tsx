@@ -30,6 +30,7 @@ import {
   type PickKind,
 } from "@/modules/trip/recommend";
 import RecommendSheet from "./RecommendSheet";
+import { applyDraftPlans, readDraftPlans, type DraftPlan } from "@/modules/trip/draftPlans";
 import AutoFillBar from "./AutoFillBar";
 import { optimizeOrder } from "@/modules/trip/optimizeOrder";
 import {
@@ -203,6 +204,20 @@ export default function RouteEditor({
       })),
     }));
   }, [noteStorageKey, localNotes]);
+  // 여행 만들기 달력에서 적은 "시간 + 장소" → 초안 여행의 빈 Day 에 시간 순서로 담는다(modules/trip/draftPlans.ts).
+  //   초안(trip_draft)에서만. 저장한 여행은 DB 가 진실이다. 첫 그림 뒤에 읽는 이유는 메모 effect 와 같다(hydration).
+  useEffect(() => {
+    if (initialTrip.id !== "trip_draft") return;
+    let plans: DraftPlan[] = [];
+    try {
+      plans = readDraftPlans(sessionStorage, initialTrip.startDate, initialTrip.endDate);
+    } catch {
+      return;
+    }
+    if (plans.length > 0) setTrip((current) => applyDraftPlans(current, plans, me));
+    // 처음 한 번만 — 그 뒤 편집은 화면 상태가 진실이다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [selection, setSelection] = useState<DaySelection>(
     initialTrip.days[0]?.id ?? ALL_DAYS,
   );
@@ -266,6 +281,18 @@ export default function RouteEditor({
   /** 응답이 왔을 때 시트가 아직 그 Day 로 열려 있는지 — 닫은 뒤 도착한 결과는 버린다(Codex H 치명). */
   const recommendDayIdRef = useRef(recommendDayId);
   recommendDayIdRef.current = recommendDayId;
+  /**
+   * 추천 요청 세대. 시트를 열거나 닫을 때, 새 요청을 보낼 때마다 1씩 오른다.
+   * 응답이 왔을 때 세대가 다르면 버린다 — Day id 만 비교하면 "A 시트 요청 → 닫기 → A 다시 열기 → 옛 응답"이
+   *   통과해 지금 루트를 덮는다(Codex H 재검증 치명). busy 도 ref 로 — state 는 같은 렌더 안 연타를 못 막는다.
+   */
+  const recGenRef = useRef(0);
+  const recBusyRef = useRef(false);
+  function openRecommend(dayId: string | null) {
+    recGenRef.current += 1;
+    setRecNotice(null);
+    setRecommendDayId(dayId);
+  }
   /**
    * 초대 시트가 열려 있는지. (V5-b)
    * 시트를 **열 때만** 마운트한다 — 마운트되는 순간 목록을 불러오므로,
@@ -545,7 +572,7 @@ export default function RouteEditor({
 
   /** 🍚/☕/🎡/🎲 — 한 곳을 골라 그 Day 맨 뒤에 담는다. 기준은 그 Day 마지막 장소, 없으면 숙소. */
   async function handlePick(dayId: string, kind: PickKind) {
-    if (!can(role, "stop:add") || recBusy) return;
+    if (!can(role, "stop:add") || recBusyRef.current) return;
     const day = tripRef.current.days.find((d) => d.id === dayId);
     if (!day) return;
     const from = sortStops([...day.stops]).at(-1)?.place.location ?? tripRef.current.base;
@@ -553,12 +580,14 @@ export default function RouteEditor({
       setRecNotice("기준 위치(숙소)가 없어 추천할 수 없어요");
       return;
     }
+    recBusyRef.current = true;
+    const gen = ++recGenRef.current;
     setRecBusy(true);
     setRecNotice(null);
     try {
       const { cands, sampleReason } = await loadCandidates(from);
-      // 기다리는 사이 시트를 닫았거나 다른 Day 로 바꿨으면 담지 않는다
-      if (recommendDayIdRef.current !== dayId) return;
+      // 기다리는 사이 시트를 닫았거나(다시 열었거나) 다른 Day 로 바꿨으면 담지 않는다
+      if (recGenRef.current !== gen || recommendDayIdRef.current !== dayId) return;
       const latest = tripRef.current.days.find((d) => d.id === dayId);
       if (!latest) return;
       // 맨 뒤에 **더하기만** 한다 — 그 사이 누가 담은 곳도 그대로 남는다(최신 stops 기준)
@@ -575,8 +604,9 @@ export default function RouteEditor({
       ]);
       setAddedAt(Date.now());
       setRecInfo(sampleReason ? { dayId, text: sampleReason } : null);
-      setRecommendDayId(null);
+      openRecommend(null);
     } finally {
+      recBusyRef.current = false;
       setRecBusy(false);
     }
   }
@@ -586,7 +616,7 @@ export default function RouteEditor({
    * 장소가 있던 Day 는 **바꾼다**(시트에서 한 번 물은 뒤) → 지우는 일이라 주최자만(stop:delete).
    */
   async function handleAutoFill(dayId: string) {
-    if (!can(role, "stop:add") || recBusy) return;
+    if (!can(role, "stop:add") || recBusyRef.current) return;
     const day = tripRef.current.days.find((d) => d.id === dayId);
     if (!day) return;
     if (day.stops.length > 0 && !can(role, "stop:delete")) {
@@ -600,11 +630,14 @@ export default function RouteEditor({
     }
     // 시트에서 "바꿀까요?"를 물은 그 장소들 — 기다리는 사이 이 Day 가 바뀌면 덮어쓰지 않는다(Codex H 치명)
     const asked = day.stops;
+    recBusyRef.current = true;
+    const gen = ++recGenRef.current;
     setRecBusy(true);
     setRecNotice(null);
     try {
       const { cands, sampleReason } = await loadCandidates(start);
-      if (recommendDayIdRef.current !== dayId) return; // 시트를 닫았으면 버린다
+      // 시트를 닫았거나 다시 열었으면(세대가 바뀜) 버린다
+      if (recGenRef.current !== gen || recommendDayIdRef.current !== dayId) return;
       const current = tripRef.current;
       const latest = current.days.find((d) => d.id === dayId);
       if (!latest) return;
@@ -635,8 +668,9 @@ export default function RouteEditor({
       });
       setRecInfo(null);
       setAddedAt(Date.now());
-      setRecommendDayId(null);
+      openRecommend(null);
     } finally {
+      recBusyRef.current = false;
       setRecBusy(false);
     }
   }
@@ -1016,10 +1050,7 @@ export default function RouteEditor({
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button
                           type="button"
-                          onClick={() => {
-                            setRecNotice(null);
-                            setRecommendDayId(day.id);
-                          }}
+                          onClick={() => openRecommend(day.id)}
                           className="btn-solid flex-1 px-4 py-3 text-sm"
                         >
                           <Sparkles aria-hidden size={16} strokeWidth={1.75} />
@@ -1239,7 +1270,7 @@ export default function RouteEditor({
             notice={recNotice}
             onPick={(kind) => void handlePick(d.id, kind)}
             onAutoFill={() => void handleAutoFill(d.id)}
-            onClose={() => setRecommendDayId(null)}
+            onClose={() => openRecommend(null)}
           />
         ) : null;
       })()}

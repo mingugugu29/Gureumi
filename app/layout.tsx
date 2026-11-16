@@ -11,6 +11,7 @@ import "@/styles/autocomplete.css";
 import { APP_DESCRIPTION, APP_NAME } from "@/modules/brand";
 import DreamSky from "@/components/home/DreamSky";
 import ThemeToggle from "@/components/shell/ThemeToggle";
+import { SEOUL, THEME_PREF_KEY, themePhaseAt } from "@/modules/theme/phase";
 import KeySettings from "@/components/settings/KeySettings";
 import SettingsLauncher from "@/components/settings/SettingsLauncher";
 import { SKIP_COOKIE, setupState } from "@/modules/settings/gate";
@@ -55,7 +56,9 @@ export default async function RootLayout({
             저장된 선택이 없으면 기기 설정(prefers-color-scheme)을 따른다. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("theme");if(t==="dark"||(t!=="light"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}`,
+            // 2026-11-16: 기본 "자동" — 시간에 따라 일출·낮·일몰·밤(modules/theme/phase.ts). 함수 소스를 그대로 넣는다.
+            //   예전 키("theme")는 읽지 않는다 — 예전 토글로 눌러 둔 값 때문에 자동이 안 되면 안 된다(오너: 기본은 자동).
+            __html: `try{var p=localStorage.getItem("${THEME_PREF_KEY}");p=(p==="light"||p==="dark")?p:"auto";var ph=(${themePhaseAt.toString()})(Date.now(),${SEOUL.lat},${SEOUL.lng},new Date().getTimezoneOffset());var dk=p==="dark"||(p==="auto"&&(ph==="night"||ph==="sunset"));var el=document.documentElement;if(dk)el.classList.add("dark");el.setAttribute("data-phase",p==="auto"?ph:(dk?"night":"day"))}catch(e){}`,
           }}
         />
       </head>

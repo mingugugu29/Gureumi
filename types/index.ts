@@ -175,6 +175,11 @@ export interface Stop {
    *   둘 다 modules/party/votes.ts 에서 계산한다.
    */
   voters: string[];
+  /**
+   * 들를 시각 `HH:MM`(선택). 여행 만들기 달력 팝업에서 "10:00 전주 한옥마을"처럼 적은 것. (2026-11-16)
+   * ⚠️ 아직 DB 칸이 없다 — 0007(시간표) 마이그레이션 전까지는 화면·초안에만 있고 저장하면 빠진다.
+   */
+  visitTime?: string;
 }
 
 /** 여행의 하루. Day 1개 = v1의 Course 1개. */

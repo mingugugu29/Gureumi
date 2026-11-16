@@ -13,12 +13,21 @@ import { roleForGuest } from "@/modules/trip/tripRows";
 import { TripStoreError, loadTrip } from "@/lib/tripStore";
 import type { TripMember } from "@/types";
 import { listMembers } from "@/modules/party/partyRepo";
+import { parseTripTab } from "@/modules/trip/tripTab";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "내 여행" };
 
-export default async function SavedTripPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function SavedTripPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  // 아래 탭(?tab=map 등) — 새로고침·공유 링크에서도 그 탭으로 연다. (v3-G)
+  const initialTab = parseTripTab((await searchParams).tab);
   if (!z.string().uuid().safeParse(id).success) notFound();
 
   let result: Awaited<ReturnType<typeof loadTrip>>;
@@ -61,6 +70,7 @@ export default async function SavedTripPage({ params }: { params: Promise<{ id: 
       members={members}
       saved={{ id, updatedAt: result.loaded.updatedAt }}
       partyMock={false}
+      initialTab={initialTab}
     />
   );
 }

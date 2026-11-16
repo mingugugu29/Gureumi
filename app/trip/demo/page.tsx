@@ -24,6 +24,7 @@ import { isTripRole } from "@/modules/party/permissions";
 import { listMembers } from "@/modules/party/memberStore";
 import { resolveTripViewer } from "@/modules/party/tripAccess";
 import { isWeatherCondition } from "@/modules/weather/scene";
+import { parseTripTab } from "@/modules/trip/tripTab";
 import type { TripRole } from "@/types";
 
 /** 한국 시간 기준 오늘(YYYY-MM-DD). 서버가 UTC 에서 돌면 한국 아침 9시 전에 하루 전으로 나오는 걸 막는다. */
@@ -85,6 +86,7 @@ export default async function TripDemoPage({
       members={listMembers(trip.id)}
       rolePreview={{ path: "/trip/demo", query: queryWithoutRole(params) }}
       skyPreview={sky}
+      initialTab={parseTripTab(params.tab)}
     />
   );
 }

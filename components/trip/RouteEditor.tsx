@@ -76,6 +76,8 @@ import { applyIdMap, type SaveResponse } from "@/modules/trip/tripRows";
 import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
 import TidyBar from "./TidyBar";
+import TripTabBar from "./TripTabBar";
+import { DEFAULT_TRIP_TAB, parseTripTab, searchWithTab, type TripTab } from "@/modules/trip/tripTab";
 import TripMap, { type TripMapGroup } from "./TripMap";
 import WeatherBadge from "./WeatherBadge";
 
@@ -127,6 +129,12 @@ export interface RouteEditorProps {
    *   그래서 일행 UI 는 `partyMock || saved` 일 때 보인다.
    */
   partyMock?: boolean;
+  /**
+   * 처음 열 탭(📋 일정 / 🗺️ 지도 / 📖 기록 / 👥 일행). (v3-G)
+   * 서버 page 가 주소의 `?tab=` 을 읽어 내려 준다 — 클라이언트에서 useSearchParams 를 쓰면
+   *   Suspense 경계가 필요하고 첫 그림이 기본 탭으로 깜빡인다(Codex 0-4).
+   */
+  initialTab?: TripTab;
 }
 
 export default function RouteEditor({
@@ -141,6 +149,7 @@ export default function RouteEditor({
   skyPreview = null,
   saved = null,
   partyMock = true,
+  initialTab = DEFAULT_TRIP_TAB,
 }: RouteEditorProps) {
   const router = useRouter();
   const [trip, setTrip] = useState<Trip>(initialTrip);
@@ -174,7 +183,25 @@ export default function RouteEditor({
     initialTrip.days[0]?.id ?? ALL_DAYS,
   );
   const [highlightedStopId, setHighlightedStopId] = useState<string | null>(null);
-  const [mobilePane, setMobilePane] = useState<"map" | "list">("list");
+  /**
+   * 지금 탭. (v3-G) 편집 상태(trip·되돌리기·시트)는 전부 이 컴포넌트에 있고 탭은 **보이는 화면만** 고른다 —
+   *   탭을 오가도 고친 내용·미저장 표시가 그대로 남는다.
+   * 주소에도 남긴다(pushState) → 폰 뒤로가기로 이전 탭, 새로고침해도 그 탭.
+   */
+  const [tab, setTab] = useState<TripTab>(initialTab);
+  function changeTab(next: TripTab) {
+    if (next === tab) return;
+    setTab(next);
+    const { pathname, search } = window.location;
+    window.history.pushState(null, "", `${pathname}${searchWithTab(search, next)}`);
+    window.scrollTo({ top: 0 });
+  }
+  useEffect(() => {
+    // 뒤로·앞으로 가기 — 주소의 tab 으로 화면을 맞춘다.
+    const onPop = () => setTab(parseTripTab(new URLSearchParams(window.location.search).get("tab") ?? undefined));
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
   /** 직전 순서변경에서 DB에 써야 했던 행 수 — "한 줄만 쓴다"를 눈으로 확인하기 위한 표시. */
   const [lastWriteCount, setLastWriteCount] = useState<number | null>(null);
   /**
@@ -598,7 +625,7 @@ export default function RouteEditor({
               아래 여백을 주지 않는다 — 안 보이는 것이 자리를 차지하면 안 된다. */}
           {/* 일행 목록은 **모든 권한**이 볼 수 있어서(MemberSheet 주석) 아래 버튼줄은
               언제나 자리가 있다 — V5-b 처럼 권한에 따라 여백을 지울 필요가 없어졌다. */}
-          <header className="mb-5 flex flex-wrap items-start justify-between gap-3 lg:mb-5">
+          <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="hidden lg:block">
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
                 ✈️ 함께 짜는 여행 루트
@@ -623,6 +650,8 @@ export default function RouteEditor({
                 )}
               </p>
             </div>
+            {/* 💾 저장은 모든 탭 공통 — 어느 화면에서 고쳤든 여기서 저장한다. (v3-G)
+                일행·초대 버튼은 👥 일행 탭으로 옮겼다. */}
             <div className="flex w-full items-start gap-2 sm:w-auto">
               <SaveTripControl
                 trip={trip}
@@ -631,27 +660,6 @@ export default function RouteEditor({
                 saved={saved}
                 onSaved={handleSaved}
               />
-              {/* 일행 목록 — 권한을 보지 않는다. 같이 짜는 사람이 누군지는
-                  권한이 아니라 화면의 일부다(members 라우트 주석). */}
-              {partyOn && (
-                <button
-                  type="button"
-                  onClick={() => setMembersOpen(true)}
-                  className="flex-1 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
-                >
-                  👥 일행{members.length > 0 ? ` ${members.length}` : ""}
-                </button>
-              )}
-              {/* 초대 링크 관리는 주최자만 — 일행이 또 다른 일행을 부를 수 없다 */}
-              {partyOn && can(role, "invite:manage") && (
-                <button
-                  type="button"
-                  onClick={() => setInviteOpen(true)}
-                  className="flex-1 rounded-full border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700 sm:flex-none sm:py-2"
-                >
-                  🔗 일행 초대
-                </button>
-              )}
             </div>
           </header>
 
@@ -662,7 +670,8 @@ export default function RouteEditor({
             preview={rolePreview}
           />
 
-          {trip.days.length > 1 && <div className="pt-6">
+          {/* Day 선택은 모든 탭이 같이 쓴다 — 일정에서 Day2 를 보다 지도로 가면 지도도 Day2. (Codex 0-4) */}
+          {trip.days.length > 1 && <div className="pt-5">
             <DayTabs
               days={trip.days}
               selection={selection}
@@ -675,236 +684,279 @@ export default function RouteEditor({
             />
           </div>}
 
-          {/* 요약 */}
-          <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-            <span className="font-semibold text-ink">
-              {showingAll ? "전체 일정" : `Day${visibleDays[0]?.dayIndex}`} ·{" "}
-              {visibleStopCount}곳
-            </span>
-            {travelTotal && (
-              <span className="text-muted">
-                이동 {formatDuration(travelTotal.minutes)} ·{" "}
-                {formatDistance(travelTotal.distanceM)}
-                {/* 합계도 추정인지 실측인지 밝힌다. 왜 추정인지는 제목(툴팁)에 둔다 —
-                    키가 없는 상태가 정상이므로 경고문을 상시로 띄울 일은 아니다. */}
-                {travelTotal.source === "estimate" && (
-                  <span
-                    className="text-muted-soft"
-                    title={
-                      travel.note ??
-                      "직선거리로 어림한 값입니다. 경로 키를 넣으면 실제 경로로 바뀝니다."
-                    }
-                  >
-                    {" "}
-                    · 추정
+          {/* ───────── 📋 일정 ───────── */}
+          {tab === "plan" && (
+            <>
+              {/* 요약 */}
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span className="font-semibold text-ink">
+                  {showingAll ? "전체 일정" : `Day${visibleDays[0]?.dayIndex}`} ·{" "}
+                  {visibleStopCount}곳
+                </span>
+                {travelTotal && (
+                  <span className="text-muted">
+                    이동 {formatDuration(travelTotal.minutes)} ·{" "}
+                    {formatDistance(travelTotal.distanceM)}
+                    {/* 합계도 추정인지 실측인지 밝힌다. 왜 추정인지는 제목(툴팁)에 둔다 —
+                        키가 없는 상태가 정상이므로 경고문을 상시로 띄울 일은 아니다. */}
+                    {travelTotal.source === "estimate" && (
+                      <span
+                        className="text-muted-soft"
+                        title={
+                          travel.note ??
+                          "직선거리로 어림한 값입니다. 경로 키를 넣으면 실제 경로로 바뀝니다."
+                        }
+                      >
+                        {" "}
+                        · 추정
+                      </span>
+                    )}
                   </span>
                 )}
-              </span>
-            )}
-            {/* 이동수단 토글 — 요약 줄에 두는 이유: 바뀌는 값(이동 시간)이 바로 옆에 있다 */}
-            {visibleStopCount > 0 && (
-              <TravelModeToggle mode={travelMode} onChange={setTravelMode} />
-            )}
-            {!showingAll && visibleDays[0]?.date && (
-              <WeatherBadge weather={weather.byDate.get(visibleDays[0].date)} />
-            )}
-            {!showingAll && visibleDays[0]?.memo && (
-              <span className="text-muted-soft">📝 {visibleDays[0].memo}</span>
-            )}
-          </div>
+                {/* 이동수단 토글 — 요약 줄에 두는 이유: 바뀌는 값(이동 시간)이 바로 옆에 있다 */}
+                {visibleStopCount > 0 && (
+                  <TravelModeToggle mode={travelMode} onChange={setTravelMode} />
+                )}
+                {!showingAll && visibleDays[0]?.date && (
+                  <WeatherBadge weather={weather.byDate.get(visibleDays[0].date)} />
+                )}
+                {!showingAll && visibleDays[0]?.memo && (
+                  <span className="text-muted-soft">📝 {visibleDays[0].memo}</span>
+                )}
+              </div>
 
-          {/* 🧪 동행 캐릭터 (G1 시험). 아니다 싶으면 이 한 줄과 `components/trip/Companion.tsx`,
-              `modules/companion/` 을 지우면 끝난다 — 다른 기능은 이 캐릭터를 모른다. */}
-          <Companion
-            view={companion}
-            name="구르미"
-            condition={sceneCondition}
-            clearLabel={gameDay && gameDay.stops.length >= 2 && can(role, "stop:vote") && !clearedDays.includes(gameDay.id) ? `Day${gameDay.dayIndex} 루트 클리어` : undefined}
-            onClear={() => { if (gameDay) setClearedDays((days) => [...days, gameDay.id]); }}
-            foodAvailable={Boolean(gameDay && clearedDays.includes(gameDay.id) && !fedDays.includes(gameDay.id))}
-            fed={Boolean(gameDay && fedDays.includes(gameDay.id))}
-            onFeed={() => {
-              if (gameDay) setFedDays((days) => [...days, gameDay.id]);
-            }}
-            souvenir={souvenirInfo}
-            gurumi={myGurumi}
-          />
-          {gameDay && gameDay.stops.length < 2 && can(role, "stop:vote") && (
-            <p className="mt-2 text-center text-xs text-muted">방문지 2곳을 담으면 루트를 클리어할 수 있어요.</p>
-          )}
-          {showingAll && can(role, "stop:vote") && (
-            <p className="mt-2 text-center text-xs text-muted">
-              Day 클리어 {clearedDays.length}/{trip.days.length} · 구르미 간식 {fedDays.length}/{trip.days.length} · Day를 선택해 진행하세요
-            </p>
-          )}
-          <TravelJournal
-            recordKey={recordKey}
-            days={trip.days}
-            selectedDayId={gameDay?.id ?? null}
-            author={displayName ?? (role === "owner" ? "주최자" : "나")}
-            canWrite={can(role, "stop:note")}
-          />
-          {commentsOn && <TripComments tripId={trip.id} />}
-
-          {weather.problem && (
-            <p className="mt-2 text-xs text-muted-soft">
-              🌤️ 날씨를 불러오지 못했어요 —{" "}
-              <span className="text-muted">{weather.problem}</span>
-            </p>
-          )}
-
-          {/* 모바일 전환 */}
-          <div className="mt-4 flex gap-2 lg:hidden">
-            {(["list", "map"] as const).map((pane) => (
-              <button
-                key={pane}
-                type="button"
-                onClick={() => setMobilePane(pane)}
-                className={[
-                  "flex-1 rounded-full border px-4 py-2.5 text-sm transition sm:py-2",
-                  mobilePane === pane
-                    ? "border-ink bg-ink text-paper"
-                    : "border-line bg-surface text-muted",
-                ].join(" ")}
-              >
-                {pane === "list" ? "목록" : "지도"}
-              </button>
-            ))}
-          </div>
-
-          {/* 본문: 지도 + 목록 */}
-          <div className="mt-4 gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-            <div
-              className={[
-                "h-[360px] sm:h-[420px] lg:h-[620px] lg:sticky lg:top-4",
-                mobilePane === "map" ? "block" : "hidden",
-                "lg:block",
-              ].join(" ")}
-            >
-              <TripMap
-                base={trip.base}
-                groups={mapGroups}
-                highlightedStopId={highlightedStopId}
-                onMarkerClick={setHighlightedStopId}
-                // 🆕 지도 위에도 그날 날씨가 내린다(W4). 화면 배경과 같은 값을 쓴다 —
-                //    배경은 비인데 지도는 맑으면 둘 중 하나가 거짓말이 된다.
-                weather={sceneCondition}
-                // 전체 보기에서는 Day 가 여럿이라 "이 날"이 어느 날인지 모호하다 → 한마디를 끈다.
-                weatherQuip={!showingAll}
-              />
-            </div>
-
-            <div
-              className={[
-                "mt-4 lg:mt-0",
-                mobilePane === "list" ? "block" : "hidden",
-                "lg:block",
-              ].join(" ")}
-            >
-              {/* 전체 보기에서는 숙소를 맨 위에 한 번만 보여주고, Day를 섹션으로 쌓는다 */}
-              {visibleDays.map((day, i) => (
-                <section key={day.id} className={i > 0 ? "mt-6" : ""}>
-                  {showingAll && (
-                    <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
-                      <span
-                        aria-hidden
-                        className="inline-block h-2.5 w-2.5 rounded-full"
-                        style={{ background: dayColor(day.dayIndex).base }}
-                      />
-                      Day{day.dayIndex}
-                      <span className="font-normal text-muted-soft">
-                        {formatDate(day.date)} · {day.stops.length}곳
-                      </span>
-                      {day.date && (
-                        <WeatherBadge weather={weather.byDate.get(day.date)} />
-                      )}
-                    </h2>
-                  )}
-
-                  {can(role, "stop:reorder") && day.stops.length >= 2 && (
-                    <TidyBar
-                      onTidy={() => handleTidy(day.id)}
-                      onUndo={handleUndoTidy}
-                      // 정리한 뒤 이 Day 를 또 고쳤으면(배열이 바뀜) 안내째 숨긴다 —
-                      //   남겨 두면 옛 거리가 지금 경로의 결과처럼 읽힌다. (Codex 검증 반영)
-                      state={
-                        tidy?.dayId !== day.id || day.stops !== tidy.applied
-                          ? null
-                          : tidy.kind === "already"
-                            ? { kind: "already" }
-                            : {
-                                kind: "changed",
-                                beforeM: tidy.beforeM,
-                                afterM: tidy.afterM,
-                                canUndo: true,
-                              }
-                      }
-                    />
-                  )}
-
-                  <StopList
-                    stops={day.stops}
-                    legs={legsByDay.get(day.id) ?? []}
-                    dayIndex={day.dayIndex}
-                    role={role}
-                    me={me}
-                    members={members}
-                    showBase={i === 0}
-                    baseLabel={baseLabel}
-                    highlightedStopId={highlightedStopId}
-                    onMove={(stopId, toIndex) => handleMove(day.id, stopId, toIndex)}
-                    onVote={(stopId) => handleVote(day.id, stopId)}
-                    onDelete={(stopId) => handleDelete(day.id, stopId)}
-                    onHighlight={setHighlightedStopId}
-                    onOpenDetail={setDetailStopId}
-                  />
-
-                  {/* 장소를 담을 수 없는 권한(보기 전용)에게는 버튼을 보여주지 않는다 */}
-                  {can(role, "stop:add") ? (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleAddMock(day.id)}
-                        className="flex-1 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-paper transition hover:bg-brand-600"
-                      >
-                        + 추천 받기{showingAll ? ` (Day${day.dayIndex})` : ""}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSearchDayId(day.id)}
-                        className="flex-1 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
-                      >
-                        + 직접 검색해서 추가
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="mt-3 rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted-soft">
-                      {denialReason(role, "stop:add")}
-                    </p>
-                  )}
-                </section>
-              ))}
-
-              {lastWriteCount != null && (
-                <p className="mt-3 rounded-xl bg-paper-soft px-3 py-2 text-xs text-muted">
-                  방금 순서 변경으로 저장이 필요한 줄:{" "}
-                  <strong className="text-ink">{lastWriteCount}개</strong>
-                  <span className="text-muted-soft">
-                    {" "}
-                    — 일행이 동시에 편집해도 부딪히지 않는 이유
-                  </span>
+              {weather.problem && (
+                <p className="mt-2 text-xs text-muted-soft">
+                  🌤️ 날씨를 불러오지 못했어요 —{" "}
+                  <span className="text-muted">{weather.problem}</span>
                 </p>
               )}
-            </div>
-          </div>
 
-          {!saved && (
-            <p className="mt-6 text-center text-xs text-muted-soft">
-              ⚠️ 저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다.
-            </p>
+              <div className="mt-4">
+                {/* 전체 보기에서는 숙소를 맨 위에 한 번만 보여주고, Day를 섹션으로 쌓는다 */}
+                {visibleDays.map((day, i) => (
+                  <section key={day.id} className={i > 0 ? "mt-6" : ""}>
+                    {showingAll && (
+                      <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
+                        <span
+                          aria-hidden
+                          className="inline-block h-2.5 w-2.5 rounded-full"
+                          style={{ background: dayColor(day.dayIndex).base }}
+                        />
+                        Day{day.dayIndex}
+                        <span className="font-normal text-muted-soft">
+                          {formatDate(day.date)} · {day.stops.length}곳
+                        </span>
+                        {day.date && (
+                          <WeatherBadge weather={weather.byDate.get(day.date)} />
+                        )}
+                      </h2>
+                    )}
+
+                    {can(role, "stop:reorder") && day.stops.length >= 2 && (
+                      <TidyBar
+                        onTidy={() => handleTidy(day.id)}
+                        onUndo={handleUndoTidy}
+                        // 정리한 뒤 이 Day 를 또 고쳤으면(배열이 바뀜) 안내째 숨긴다 —
+                        //   남겨 두면 옛 거리가 지금 경로의 결과처럼 읽힌다. (Codex 검증 반영)
+                        state={
+                          tidy?.dayId !== day.id || day.stops !== tidy.applied
+                            ? null
+                            : tidy.kind === "already"
+                              ? { kind: "already" }
+                              : {
+                                  kind: "changed",
+                                  beforeM: tidy.beforeM,
+                                  afterM: tidy.afterM,
+                                  canUndo: true,
+                                }
+                        }
+                      />
+                    )}
+
+                    <StopList
+                      stops={day.stops}
+                      legs={legsByDay.get(day.id) ?? []}
+                      dayIndex={day.dayIndex}
+                      role={role}
+                      me={me}
+                      members={members}
+                      showBase={i === 0}
+                      baseLabel={baseLabel}
+                      highlightedStopId={highlightedStopId}
+                      onMove={(stopId, toIndex) => handleMove(day.id, stopId, toIndex)}
+                      onVote={(stopId) => handleVote(day.id, stopId)}
+                      onDelete={(stopId) => handleDelete(day.id, stopId)}
+                      onHighlight={setHighlightedStopId}
+                      onOpenDetail={setDetailStopId}
+                    />
+
+                    {/* 장소를 담을 수 없는 권한(보기 전용)에게는 버튼을 보여주지 않는다 */}
+                    {can(role, "stop:add") ? (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleAddMock(day.id)}
+                          className="flex-1 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-paper transition hover:bg-brand-600"
+                        >
+                          + 추천 받기{showingAll ? ` (Day${day.dayIndex})` : ""}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSearchDayId(day.id)}
+                          className="flex-1 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
+                        >
+                          + 직접 검색해서 추가
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="mt-3 rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted-soft">
+                        {denialReason(role, "stop:add")}
+                      </p>
+                    )}
+                  </section>
+                ))}
+
+                {lastWriteCount != null && (
+                  <p className="mt-3 rounded-xl bg-paper-soft px-3 py-2 text-xs text-muted">
+                    방금 순서 변경으로 저장이 필요한 줄:{" "}
+                    <strong className="text-ink">{lastWriteCount}개</strong>
+                    <span className="text-muted-soft">
+                      {" "}
+                      — 일행이 동시에 편집해도 부딪히지 않는 이유
+                    </span>
+                  </p>
+                )}
+              </div>
+
+              {!saved && (
+                <p className="mt-6 text-center text-xs text-muted-soft">
+                  ⚠️ 저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다.
+                </p>
+              )}
+            </>
           )}
+
+          {/* ───────── 🗺️ 지도 ─────────
+              지도 탭에 들어올 때만 만든다 — 다른 탭에서 지도를 띄워 두면 보이지도 않는 지도 비용이 든다.
+              핀을 누르면 상세 시트를 연다(예전엔 목록 옆이라 강조만 했다). (Codex 0-4) */}
+          {tab === "map" && (
+            <>
+              <div className="mt-4 h-[calc(100svh-17rem)] min-h-[340px] lg:h-[620px]">
+                <TripMap
+                  base={trip.base}
+                  groups={mapGroups}
+                  highlightedStopId={highlightedStopId}
+                  onMarkerClick={(stopId) => {
+                    setHighlightedStopId(stopId);
+                    setDetailStopId(stopId);
+                  }}
+                  // 🆕 지도 위에도 그날 날씨가 내린다(W4). 화면 배경과 같은 값을 쓴다 —
+                  //    배경은 비인데 지도는 맑으면 둘 중 하나가 거짓말이 된다.
+                  weather={sceneCondition}
+                  // 전체 보기에서는 Day 가 여럿이라 "이 날"이 어느 날인지 모호하다 → 한마디를 끈다.
+                  weatherQuip={!showingAll}
+                />
+              </div>
+              <p className="mt-2 text-center text-xs text-muted-soft">
+                {visibleStopCount > 0
+                  ? "번호 핀을 누르면 장소 정보를 볼 수 있어요."
+                  : "아직 담은 장소가 없어요. 📋 일정에서 장소를 담아 보세요."}
+              </p>
+            </>
+          )}
+
+          {/* ───────── 📖 기록 ───────── */}
+          {tab === "journal" && (
+            <>
+              <TravelJournal
+                recordKey={recordKey}
+                days={trip.days}
+                selectedDayId={gameDay?.id ?? null}
+                author={displayName ?? (role === "owner" ? "주최자" : "나")}
+                canWrite={can(role, "stop:note")}
+              />
+              {commentsOn && <TripComments tripId={trip.id} />}
+            </>
+          )}
+
+          {/* ───────── 👥 일행 ───────── */}
+          {tab === "party" && (
+            <>
+              {/* 🧪 동행 캐릭터 (G1 시험). 아니다 싶으면 이 블록과 `components/trip/Companion.tsx`,
+                  `modules/companion/` 을 지우면 끝난다 — 다른 기능은 이 캐릭터를 모른다. */}
+              <Companion
+                view={companion}
+                name="구르미"
+                condition={sceneCondition}
+                clearLabel={gameDay && gameDay.stops.length >= 2 && can(role, "stop:vote") && !clearedDays.includes(gameDay.id) ? `Day${gameDay.dayIndex} 루트 클리어` : undefined}
+                onClear={() => { if (gameDay) setClearedDays((days) => [...days, gameDay.id]); }}
+                foodAvailable={Boolean(gameDay && clearedDays.includes(gameDay.id) && !fedDays.includes(gameDay.id))}
+                fed={Boolean(gameDay && fedDays.includes(gameDay.id))}
+                onFeed={() => {
+                  if (gameDay) setFedDays((days) => [...days, gameDay.id]);
+                }}
+                souvenir={souvenirInfo}
+                gurumi={myGurumi}
+              />
+              {gameDay && gameDay.stops.length < 2 && can(role, "stop:vote") && (
+                <p className="mt-2 text-center text-xs text-muted">방문지 2곳을 담으면 루트를 클리어할 수 있어요.</p>
+              )}
+              {showingAll && can(role, "stop:vote") && (
+                <p className="mt-2 text-center text-xs text-muted">
+                  Day 클리어 {clearedDays.length}/{trip.days.length} · 구르미 간식 {fedDays.length}/{trip.days.length} · Day를 선택해 진행하세요
+                </p>
+              )}
+
+              {/* 일행 목록 — 권한을 보지 않는다. 같이 짜는 사람이 누군지는
+                  권한이 아니라 화면의 일부다(members 라우트 주석). */}
+              {partyOn ? (
+                <div className="mt-5 grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={() => setMembersOpen(true)}
+                    className="rounded-2xl border border-line bg-surface px-4 py-4 text-left transition hover:border-brand-300"
+                  >
+                    <span className="block text-sm font-semibold text-ink">
+                      👥 일행{members.length > 0 ? ` ${members.length}명` : ""}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-muted">
+                      같이 짜는 사람을 보고, 내 구르미를 꾸며요
+                    </span>
+                  </button>
+                  {/* 초대 링크 관리는 주최자만 — 일행이 또 다른 일행을 부를 수 없다 */}
+                  {can(role, "invite:manage") && (
+                    <button
+                      type="button"
+                      onClick={() => setInviteOpen(true)}
+                      className="rounded-2xl border border-line bg-surface px-4 py-4 text-left transition hover:border-brand-300"
+                    >
+                      <span className="block text-sm font-semibold text-ink">🔗 일행 초대</span>
+                      <span className="mt-0.5 block text-xs text-muted">
+                        링크를 보내 같이 짤 사람을 불러요
+                      </span>
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-5 rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted-soft">
+                  여행을 💾 저장하면 일행을 초대할 수 있어요.
+                </p>
+              )}
+            </>
+          )}
+
+          {/* 아래 탭바에 내용이 가리지 않게 */}
+          <div aria-hidden className="h-20 lg:h-16" />
         </div>
       </PageShell>
+
+      {/* 아래 탭바 — position:fixed 라 셸 밖(아래 시트들과 같은 이유). 시트(z-50)가 탭바(z-40) 위에 뜬다. */}
+      <TripTabBar
+        tab={tab}
+        onChange={changeTab}
+        badges={{ party: partyOn ? members.length : 0 }}
+      />
 
       {/* 초대 시트도 셸 **밖**이다 — position:fixed 가 전환 중 transform 안에 있으면
           화면 기준이 아니라 그 상자 기준이 돼서 시트가 비뚤게 뜬다(WeatherScene 과 같은 이유).

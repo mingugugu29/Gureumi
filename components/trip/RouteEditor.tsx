@@ -18,6 +18,7 @@ import type {
   WeatherCondition,
 } from "@/types";
 import { moveStop, nextSortKey } from "@/modules/trip/reorder";
+import { optimizeOrder } from "@/modules/trip/optimizeOrder";
 import {
   applyMeasuredLegs,
   routeLegs,
@@ -74,6 +75,7 @@ import SaveTripControl from "./SaveTripControl";
 import { applyIdMap, type SaveResponse } from "@/modules/trip/tripRows";
 import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
+import TidyBar from "./TidyBar";
 import TripMap, { type TripMapGroup } from "./TripMap";
 import WeatherBadge from "./WeatherBadge";
 
@@ -175,6 +177,17 @@ export default function RouteEditor({
   const [mobilePane, setMobilePane] = useState<"map" | "list">("list");
   /** 직전 순서변경에서 DB에 써야 했던 행 수 — "한 줄만 쓴다"를 눈으로 확인하기 위한 표시. */
   const [lastWriteCount, setLastWriteCount] = useState<number | null>(null);
+  /**
+   * "🧭 최단거리로 정리" 결과 안내 + 되돌리기 1회. (v3-A)
+   * `applied` 는 정리 직후 그 Day 의 stops **배열 자체**다. 그 뒤 그 Day 를 조금이라도 고치면
+   *   (지우기·담기·투표·메모·드래그) 배열이 새로 만들어져 같지 않게 되고 → 되돌리기가 저절로 꺼진다.
+   *   되돌리기가 그 사이의 편집까지 지워 버리지 않게 하는 장치다. 저장할 때는 따로 지운다.
+   */
+  const [tidy, setTidy] = useState<
+    | { dayId: string; kind: "changed"; prev: Stop[]; applied: Stop[]; beforeM: number; afterM: number }
+    | { dayId: string; kind: "already"; applied: Stop[] }
+    | null
+  >(null);
   /**
    * 초대 시트가 열려 있는지. (V5-b)
    * 시트를 **열 때만** 마운트한다 — 마운트되는 순간 목록을 불러오므로,
@@ -376,6 +389,41 @@ export default function RouteEditor({
     // V4: 여기서 updates 만 서버로 보낸다 — 전체가 아니라 바뀐 행만.
   }
 
+  /** 🧭 최단거리로 정리 — 제안 없이 바로 바꾼다(오너 결정 2026-11-16). 직선거리 기준. */
+  function handleTidy(dayId: string) {
+    if (!can(role, "stop:reorder")) return;
+    const day = trip.days.find((d) => d.id === dayId);
+    if (!day) return;
+    const result = optimizeOrder(day.stops, trip.base);
+    if (!result.changed) {
+      setTidy({ dayId, kind: "already", applied: day.stops });
+      return;
+    }
+    updateStops(dayId, result.stops);
+    setLastWriteCount(result.stops.length);
+    setTidy({
+      dayId,
+      kind: "changed",
+      prev: day.stops,
+      applied: result.stops,
+      beforeM: result.beforeM,
+      afterM: result.afterM,
+    });
+  }
+
+  /** 정리 직후 그대로일 때만 원래 순서로 돌린다. */
+  function handleUndoTidy() {
+    if (!tidy || tidy.kind !== "changed") return;
+    if (!can(role, "stop:reorder")) return;
+    const day = trip.days.find((d) => d.id === tidy.dayId);
+    if (!day || day.stops !== tidy.applied) {
+      setTidy(null);
+      return;
+    }
+    updateStops(tidy.dayId, tidy.prev);
+    setTidy(null);
+  }
+
   function handleVote(dayId: string, stopId: string) {
     if (!can(role, "stop:vote")) return;
     const day = trip.days.find((d) => d.id === dayId);
@@ -521,6 +569,8 @@ export default function RouteEditor({
 
   /** 갱신 저장 뒤 — 새로 담은 방문지가 받은 uuid 를 화면 상태에 반영한다. */
   function handleSaved(result: SaveResponse) {
+    // 저장 뒤 되돌리면 "저장 전 상태"가 다시 만들어진다 — 되돌리기는 저장 전까지만.
+    setTidy(null);
     setTrip((current) => applyIdMap(current, result));
     setDetailStopId((id) => (id ? (result.stopIds[id] ?? id) : id));
     setHighlightedStopId((id) => (id ? (result.stopIds[id] ?? id) : id));
@@ -769,6 +819,27 @@ export default function RouteEditor({
                         <WeatherBadge weather={weather.byDate.get(day.date)} />
                       )}
                     </h2>
+                  )}
+
+                  {can(role, "stop:reorder") && day.stops.length >= 2 && (
+                    <TidyBar
+                      onTidy={() => handleTidy(day.id)}
+                      onUndo={handleUndoTidy}
+                      // 정리한 뒤 이 Day 를 또 고쳤으면(배열이 바뀜) 안내째 숨긴다 —
+                      //   남겨 두면 옛 거리가 지금 경로의 결과처럼 읽힌다. (Codex 검증 반영)
+                      state={
+                        tidy?.dayId !== day.id || day.stops !== tidy.applied
+                          ? null
+                          : tidy.kind === "already"
+                            ? { kind: "already" }
+                            : {
+                                kind: "changed",
+                                beforeM: tidy.beforeM,
+                                afterM: tidy.afterM,
+                                canUndo: true,
+                              }
+                      }
+                    />
                   )}
 
                   <StopList

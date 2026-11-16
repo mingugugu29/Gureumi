@@ -35,6 +35,12 @@ describe("rankCandidates", () => {
     expect(rankCandidates([a, b], C, none).map((x) => x.placeId)).toEqual(["B", "A"]);
   });
 
+  it("같은 체인이면 품질 높은 지점이 남는다", () => {
+    const low = p("LOW", "cafe", 0.001, { name: "스타벅스 A점", rating: 3.0, userRatingCount: 5 });
+    const high = p("HIGH", "cafe", 0.001, { name: "스타벅스 B점", rating: 4.8, userRatingCount: 900 });
+    expect(rankCandidates([low, high], C, none).map((x) => x.placeId)).toEqual(["HIGH"]);
+  });
+
   it("제외 목록과 같은 이름(체인)을 뺀다", () => {
     const a = p("A", "cafe", 0.001, { name: "스타벅스 A점" });
     const b = p("B", "cafe", 0.002, { name: "스타벅스 B점" });
@@ -70,6 +76,14 @@ describe("pickOne", () => {
   it("이미 담긴 곳은 다시 고르지 않는다", () => {
     const exclude = excludeFrom([makeStop("s1", 1024, { place: cands.restaurant[0] })]);
     expect(pickOne(cands, "restaurant", C, exclude)?.place.placeId).toBe("R2");
+  });
+
+  it("랜덤: 제외 뒤 빈 분류는 뽑지 않는다", () => {
+    // 카페 1곳이 이미 담겨 있으면 카페는 비고, 랜덤은 늘 밥에서 나와야 한다
+    const exclude = excludeFrom([makeStop("s1", 1024, { place: cands.cafe[0] })]);
+    for (const r of [0, 0.3, 0.6, 0.99]) {
+      expect(pickOne(cands, "random", C, exclude, () => r)?.category).toBe("restaurant");
+    }
   });
 
   it("모든 분류가 비면 랜덤도 null", () => {
@@ -124,6 +138,12 @@ describe("stopFromRecommended / sampleCandidates", () => {
   it("추천 Stop 은 source=recommend, 투표 없음, 짧은 임시 id", () => {
     const s = stopFromRecommended({ dayId: "d1", sortKey: 2048, place: p("X", "cafe", 0), addedBy: null, newId: () => "abc" });
     expect(s).toMatchObject({ id: "rec_abc", dayId: "d1", sortKey: 2048, source: "recommend", voters: [], status: "candidate" });
+  });
+
+  it("샘플 id 는 중심마다 다르다(저장소에서 섞이지 않게)", () => {
+    const a = sampleCandidates(C).cafe[0].placeId;
+    const b = sampleCandidates({ lat: 35.8, lng: 127.1 }).cafe[0].placeId;
+    expect(a).not.toBe(b);
   });
 
   it("샘플 후보는 분류마다 6곳, 이름에 '샘플'", () => {

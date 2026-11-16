@@ -188,7 +188,11 @@ function RouteCard({
         <span>{r.days === 1 ? "당일" : `${r.days - 1}박${r.days}일`}</span>
         <span>·</span>
         <span>{r.author}</span>
-        <span className="ml-auto tabular-nums text-muted-soft">{r.postedAt.slice(5).replace("-", ".")}</span>
+        {/* 카드마다 "예시" — 위 안내를 지나 스크롤하면 진짜 글처럼 보일 수 있다(Codex H) */}
+        <span className="ml-auto rounded-full border border-line px-1.5 py-px text-[10px] font-medium text-muted">
+          예시
+        </span>
+        <span className="tabular-nums text-muted-soft">{r.postedAt.slice(5).replace("-", ".")}</span>
       </div>
 
       <h3 className="mt-2 text-base font-semibold leading-snug text-ink">{r.title}</h3>

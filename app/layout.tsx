@@ -7,6 +7,7 @@ import "@/styles/background.css";
 import "@/styles/glass.css";
 import "@/styles/buttons.css";
 import "@/styles/tabbar.css";
+import "@/styles/autocomplete.css";
 import { APP_DESCRIPTION, APP_NAME } from "@/modules/brand";
 import DreamSky from "@/components/home/DreamSky";
 import ThemeToggle from "@/components/shell/ThemeToggle";

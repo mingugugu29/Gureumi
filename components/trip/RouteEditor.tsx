@@ -263,6 +263,9 @@ export default function RouteEditor({
   /** await 뒤에는 화면 값이 바뀌었을 수 있다 → 최신 trip 은 여기서 읽는다. */
   const tripRef = useRef(trip);
   tripRef.current = trip;
+  /** 응답이 왔을 때 시트가 아직 그 Day 로 열려 있는지 — 닫은 뒤 도착한 결과는 버린다(Codex H 치명). */
+  const recommendDayIdRef = useRef(recommendDayId);
+  recommendDayIdRef.current = recommendDayId;
   /**
    * 초대 시트가 열려 있는지. (V5-b)
    * 시트를 **열 때만** 마운트한다 — 마운트되는 순간 목록을 불러오므로,
@@ -554,8 +557,11 @@ export default function RouteEditor({
     setRecNotice(null);
     try {
       const { cands, sampleReason } = await loadCandidates(from);
+      // 기다리는 사이 시트를 닫았거나 다른 Day 로 바꿨으면 담지 않는다
+      if (recommendDayIdRef.current !== dayId) return;
       const latest = tripRef.current.days.find((d) => d.id === dayId);
       if (!latest) return;
+      // 맨 뒤에 **더하기만** 한다 — 그 사이 누가 담은 곳도 그대로 남는다(최신 stops 기준)
       const pick = pickOne(cands, kind, from, excludeFrom(latest.stops));
       if (!pick) {
         setRecNotice(
@@ -592,13 +598,21 @@ export default function RouteEditor({
       setRecNotice("기준 위치(숙소)가 없어 추천할 수 없어요");
       return;
     }
+    // 시트에서 "바꿀까요?"를 물은 그 장소들 — 기다리는 사이 이 Day 가 바뀌면 덮어쓰지 않는다(Codex H 치명)
+    const asked = day.stops;
     setRecBusy(true);
     setRecNotice(null);
     try {
       const { cands, sampleReason } = await loadCandidates(start);
+      if (recommendDayIdRef.current !== dayId) return; // 시트를 닫았으면 버린다
       const current = tripRef.current;
       const latest = current.days.find((d) => d.id === dayId);
       if (!latest) return;
+      if (latest.stops !== asked) {
+        setRecNotice("기다리는 사이 이 Day 가 바뀌었어요. 다시 눌러 주세요");
+        return;
+      }
+      if (latest.stops.length > 0 && !can(role, "stop:delete")) return;
       // 다른 Day 에 이미 있는 곳은 빼고 채운다 — 같은 곳을 이틀 가지 않게
       const others = current.days.filter((d) => d.id !== dayId).flatMap((d) => d.stops);
       const result = autoFillDay(cands, start, excludeFrom(others));

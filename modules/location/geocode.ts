@@ -36,6 +36,8 @@ export async function attachAutocomplete(
     requestedRegion: "KR",
   });
   element.style.width = "100%";
+  // 유리 디자인 — 모양은 styles/autocomplete.css 가 이 클래스로 입힌다(2026-11-16 오너: 검색칸이 검은 상자로 보였다)
+  element.classList.add("glass-autocomplete");
   container.appendChild(element);
 
   const handler = async (

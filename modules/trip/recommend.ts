@@ -56,15 +56,16 @@ export function rankCandidates(
   exclude: { placeIds: ReadonlySet<string>; names: ReadonlySet<string> },
 ): Place[] {
   const seen = new Set<string>();
+  // 먼저 정렬하고 그다음 같은 이름을 거른다 — 거꾸로 하면 같은 체인 중 **처음 온(품질 낮을 수 있는)** 지점이 남는다(Codex H).
   return places
     .filter((p) => !exclude.placeIds.has(p.placeId))
+    .sort((a, b) => qualityScore(b, from) - qualityScore(a, from))
     .filter((p) => {
       const k = nameKey(p.name);
       if (k && (exclude.names.has(k) || seen.has(k))) return false;
       if (k) seen.add(k);
       return true;
-    })
-    .sort((a, b) => qualityScore(b, from) - qualityScore(a, from));
+    });
 }
 
 export interface ExcludeSet {
@@ -91,12 +92,15 @@ export function pickOne(
   exclude: ExcludeSet,
   rand: () => number = Math.random,
 ): { place: Place; category: CourseCategory } | null {
-  const cats: CourseCategory[] =
-    kind === "random" ? (["restaurant", "cafe", "activity"] as const).filter((c) => candidates[c]?.length) : [kind];
-  if (cats.length === 0) return null;
-  const category = kind === "random" ? cats[Math.floor(rand() * cats.length)] : kind;
-  const ranked = rankCandidates(candidates[category] ?? [], from, exclude);
-  if (ranked.length === 0) return null;
+  // 제외(이미 담긴 곳)를 뺀 **뒤에도** 남는 분류만 랜덤 대상 — 안 그러면 빈 분류가 뽑혀 다른 분류가 남았는데도 null(Codex H).
+  const rankedBy = (c: CourseCategory) => rankCandidates(candidates[c] ?? [], from, exclude);
+  const options: { category: CourseCategory; ranked: Place[] }[] = (
+    kind === "random" ? (["restaurant", "cafe", "activity"] as const) : [kind]
+  )
+    .map((category) => ({ category, ranked: rankedBy(category) }))
+    .filter((o) => o.ranked.length > 0);
+  if (options.length === 0) return null;
+  const { category, ranked } = options[Math.floor(rand() * options.length)];
   // 지정한 분류는 1등을, 랜덤은 상위 5곳 중 하나를
   const pool = kind === "random" ? ranked.slice(0, TOP_N) : ranked.slice(0, 1);
   return { place: pool[Math.floor(rand() * pool.length)], category };
@@ -177,7 +181,8 @@ export function sampleCandidates(center: LatLng): CandidatesByCategory {
       const angle = (n * 137.5 * Math.PI) / 180;
       const distM = 250 + n * 90;
       return {
-        placeId: `sample_${category}_${i + 1}`,
+        // 중심 좌표를 id 에 넣는다 — 다른 동네의 샘플이 같은 id 를 쓰면 저장소(places)에서 위치·이름이 섞인다(Codex H).
+        placeId: `sample_${center.lat.toFixed(4)}_${center.lng.toFixed(4)}_${category}_${i + 1}`,
         category,
         location: {
           lat: center.lat + (distM * Math.cos(angle)) / 111_000,

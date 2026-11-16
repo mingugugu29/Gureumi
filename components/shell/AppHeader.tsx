@@ -71,7 +71,7 @@ export default function AppHeader({
   const router = useRouter();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-paper/90 backdrop-blur lg:hidden">
+    <header className="glass-bar sticky top-0 z-40 lg:hidden">
       {/* 노치 높이만큼 먼저 밀어낸다 — 제목이 상태바에 가리지 않게 */}
       <div className="pt-safe" />
       <div className="mx-auto flex w-full max-w-6xl items-center gap-1 px-2">

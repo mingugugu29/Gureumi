@@ -113,7 +113,7 @@ export default function TravelJournal({ recordKey, days, selectedDayId, author, 
   const visible = entries.filter((entry) => !selectedDayId || entry.dayId === selectedDayId);
 
   return (
-    <section className="mt-5 rounded-2xl border border-line bg-surface/70 p-4 shadow-soft">
+    <section className="glass-card mt-5 p-4">
       <h2 className="text-base font-semibold text-ink">📖 여행 기록 · 이 브라우저에 저장</h2>
       <p className="mt-1 text-xs text-muted">일행 간 공유는 저장소 연결 후 사용할 수 있어요. 보기 전용 일행도 댓글을 남길 수 있어요.</p>
       {(problem ?? saveError) && <p role="alert" className="mt-2 text-xs text-amber-700">{problem ?? saveError}</p>}

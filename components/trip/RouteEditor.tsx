@@ -77,6 +77,7 @@ import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
 import TidyBar from "./TidyBar";
 import TripTabBar from "./TripTabBar";
+import { Search, Sparkles } from "lucide-react";
 import { DEFAULT_TRIP_TAB, parseTripTab, searchWithTab, TRIP_TABS, type TripTab } from "@/modules/trip/tripTab";
 import TripMap, { type TripMapGroup } from "./TripMap";
 import WeatherBadge from "./WeatherBadge";
@@ -739,7 +740,26 @@ export default function RouteEditor({
                 </p>
               )}
 
-              <div className="mt-4">
+              {/* 지도 + 목록을 한 화면에 — 폰은 위 지도·아래 목록, 넓은 화면은 나란히.
+                  (2026-11-16 오너: "지도랑 일정은 같이 있어야") 핀을 누르면 목록에서 강조하고 상세 시트를 연다. */}
+              <div className="mt-4 gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
+                <div className="h-[42svh] min-h-[260px] sm:h-[420px] lg:sticky lg:top-4 lg:h-[620px]">
+                  <TripMap
+                    base={trip.base}
+                    groups={mapGroups}
+                    highlightedStopId={highlightedStopId}
+                    onMarkerClick={(stopId) => {
+                      setHighlightedStopId(stopId);
+                      setDetailStopId(stopId);
+                    }}
+                    // 🆕 지도 위에도 그날 날씨가 내린다(W4). 화면 배경과 같은 값을 쓴다 —
+                    //    배경은 비인데 지도는 맑으면 둘 중 하나가 거짓말이 된다.
+                    weather={sceneCondition}
+                    // 전체 보기에서는 Day 가 여럿이라 "이 날"이 어느 날인지 모호하다 → 한마디를 끈다.
+                    weatherQuip={!showingAll}
+                  />
+                </div>
+                <div className="mt-4 lg:mt-0">
                 {/* 전체 보기에서는 숙소를 맨 위에 한 번만 보여주고, Day를 섹션으로 쌓는다 */}
                 {visibleDays.map((day, i) => (
                   <section key={day.id} className={i > 0 ? "mt-6" : ""}>
@@ -804,16 +824,18 @@ export default function RouteEditor({
                         <button
                           type="button"
                           onClick={() => handleAddMock(day.id)}
-                          className="flex-1 rounded-xl bg-ink px-4 py-3 text-sm font-semibold text-paper transition hover:bg-brand-600"
+                          className="btn-solid flex-1 px-4 py-3 text-sm"
                         >
-                          + 추천 받기{showingAll ? ` (Day${day.dayIndex})` : ""}
+                          <Sparkles aria-hidden size={16} strokeWidth={1.75} />
+                          추천 받기{showingAll ? ` (Day${day.dayIndex})` : ""}
                         </button>
                         <button
                           type="button"
                           onClick={() => setSearchDayId(day.id)}
-                          className="flex-1 rounded-xl border border-line bg-surface px-4 py-3 text-sm font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
+                          className="btn-glass flex-1 px-4 py-3 text-sm"
                         >
-                          + 직접 검색해서 추가
+                          <Search aria-hidden size={16} strokeWidth={1.5} />
+                          직접 검색해서 추가
                         </button>
                       </div>
                     ) : (
@@ -834,6 +856,7 @@ export default function RouteEditor({
                     </span>
                   </p>
                 )}
+                </div>
               </div>
 
               {!saved && (
@@ -841,35 +864,6 @@ export default function RouteEditor({
                   ⚠️ 저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다.
                 </p>
               )}
-            </>
-          )}
-
-          {/* ───────── 🗺️ 지도 ─────────
-              지도 탭에 들어올 때만 만든다 — 다른 탭에서 지도를 띄워 두면 보이지도 않는 지도 비용이 든다.
-              핀을 누르면 상세 시트를 연다(예전엔 목록 옆이라 강조만 했다). (Codex 0-4) */}
-          {tab === "map" && (
-            <>
-              <div className="mt-4 h-[calc(100svh-17rem)] min-h-[340px] lg:h-[620px]">
-                <TripMap
-                  base={trip.base}
-                  groups={mapGroups}
-                  highlightedStopId={highlightedStopId}
-                  onMarkerClick={(stopId) => {
-                    setHighlightedStopId(stopId);
-                    setDetailStopId(stopId);
-                  }}
-                  // 🆕 지도 위에도 그날 날씨가 내린다(W4). 화면 배경과 같은 값을 쓴다 —
-                  //    배경은 비인데 지도는 맑으면 둘 중 하나가 거짓말이 된다.
-                  weather={sceneCondition}
-                  // 전체 보기에서는 Day 가 여럿이라 "이 날"이 어느 날인지 모호하다 → 한마디를 끈다.
-                  weatherQuip={!showingAll}
-                />
-              </div>
-              <p className="mt-2 text-center text-xs text-muted-soft">
-                {visibleStopCount > 0
-                  ? "번호 핀을 누르면 장소 정보를 볼 수 있어요."
-                  : "아직 담은 장소가 없어요. 📋 일정에서 장소를 담아 보세요."}
-              </p>
             </>
           )}
 
@@ -921,7 +915,7 @@ export default function RouteEditor({
                   <button
                     type="button"
                     onClick={() => setMembersOpen(true)}
-                    className="rounded-2xl border border-line bg-surface px-4 py-4 text-left transition hover:border-brand-300"
+                    className="glass-card px-4 py-4 text-left transition active:scale-[0.99]"
                   >
                     <span className="block text-sm font-semibold text-ink">
                       👥 일행{members.length > 0 ? ` ${members.length}명` : ""}
@@ -935,7 +929,7 @@ export default function RouteEditor({
                     <button
                       type="button"
                       onClick={() => setInviteOpen(true)}
-                      className="rounded-2xl border border-line bg-surface px-4 py-4 text-left transition hover:border-brand-300"
+                      className="glass-card px-4 py-4 text-left transition active:scale-[0.99]"
                     >
                       <span className="block text-sm font-semibold text-ink">🔗 일행 초대</span>
                       <span className="mt-0.5 block text-xs text-muted">
@@ -951,6 +945,23 @@ export default function RouteEditor({
               )}
           </div>
 
+          {/* ───────── 🌐 커뮤니티 ─────────
+              자리만 먼저 만들어 둔다(2026-11-16 오너). 올리기·둘러보기는 단계 F 에서 채운다 —
+              그 전에 "아무것도 없음"이 고장처럼 보이지 않게 무엇이 올지 적어 둔다. */}
+          {tab === "community" && (
+            <section className="glass-card mt-6 px-5 py-8 text-center">
+              <p className="text-base font-semibold text-ink">커뮤니티 준비 중이에요</p>
+              <p className="mt-2 text-sm text-muted">
+                다른 사람들의 여행 루트와 기록을 둘러보고,
+                <br />
+                마음에 드는 루트를 내 여행으로 가져올 수 있게 돼요.
+              </p>
+              <p className="mt-3 text-xs text-muted-soft">
+                내 여행도 루트와 기록 글을 골라 올릴 수 있어요(사진은 나중에).
+              </p>
+            </section>
+          )}
+
           {/* 화면 읽기 프로그램에 "지금 어느 화면인지" 알린다 — 탭을 바꾸면 맨 위로만 올라가고
               포커스는 탭바에 남으므로, 바뀐 걸 소리로도 알려 준다(Codex G 권장). */}
           <p className="sr-only" aria-live="polite">
@@ -958,7 +969,8 @@ export default function RouteEditor({
           </p>
 
           {/* 아래 탭바에 내용이 가리지 않게 */}
-          <div aria-hidden className="h-20 lg:h-16" />
+          {/* 떠 있는 탭바(최대 80px + 아래 12px + 기기 안전 여백)에 마지막 줄이 가리지 않게 */}
+          <div aria-hidden className="h-32" />
         </div>
       </PageShell>
 

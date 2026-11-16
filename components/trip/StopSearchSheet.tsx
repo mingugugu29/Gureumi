@@ -78,7 +78,7 @@ export default function StopSearchSheet({
         aria-modal="true"
         aria-label="장소 검색해서 담기"
         onClick={(e) => e.stopPropagation()}
-        className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl bg-paper p-5 pb-safe lg:max-w-lg lg:rounded-3xl lg:pb-5"
+        className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl glass-sheet p-5 pb-safe lg:max-w-lg lg:rounded-3xl lg:pb-5"
       >
         <header className="flex items-start justify-between gap-3">
           <div>

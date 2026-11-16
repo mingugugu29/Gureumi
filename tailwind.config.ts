@@ -60,15 +60,21 @@ const config: Config = {
           "muted-ink": "#7E6E99", // 같은 계열 서브 텍스트 (케밥 표기 — text-dream-muted-ink)
         },
         brand: {
-          // 인디고에서 **보라**로 옮겼다 — dream.violet(#A86BE8)이 500 자리다.
+          // 2026-11-16 글래스 디자인: 값은 전부 styles/tokens.css 변수(iOS 파랑, 상태 표시용 포인트).
           50: "rgb(var(--brand-50) / <alpha-value>)",
           100: "rgb(var(--brand-100) / <alpha-value>)",
           200: "rgb(var(--brand-200) / <alpha-value>)",
-          300: "#C7A3F2",
-          400: "#B583EC",
-          500: "#A86BE8", // 주 포인트(보라)
-          600: "#9150D6",
-          700: "#7A3CBB",
+          300: "rgb(var(--brand-300) / <alpha-value>)",
+          400: "rgb(var(--brand-400) / <alpha-value>)",
+          500: "rgb(var(--brand-500) / <alpha-value>)",
+          600: "rgb(var(--brand-600) / <alpha-value>)",
+          700: "rgb(var(--brand-700) / <alpha-value>)",
+        },
+        // 상태 색 — 켜짐·증가·감소. 화면을 칠하지 말고 점·숫자에만.
+        status: {
+          on: "rgb(var(--status-on) / <alpha-value>)",
+          up: "rgb(var(--status-up) / <alpha-value>)",
+          down: "rgb(var(--status-down) / <alpha-value>)",
         },
       },
       fontFamily: {
@@ -82,17 +88,17 @@ const config: Config = {
           "sans-serif",
         ],
       },
+      // 반경·그림자도 styles/tokens.css 변수 — 유리 카드는 크게 둥글고 그림자는 거의 없다.
       borderRadius: {
-        xl: "0.875rem",
-        "2xl": "1.25rem",
+        xl: "var(--radius-control)",
+        "2xl": "var(--radius-card)",
+        "3xl": "var(--radius-sheet)",
       },
       boxShadow: {
-        // 미니멀 소프트 섀도(은은한 부유감)
-        soft: "0 1px 2px rgba(74,60,99,0.05), 0 8px 24px -12px rgba(74,60,99,0.16)",
-        lift: "0 2px 4px rgba(74,60,99,0.06), 0 16px 40px -16px rgba(168,107,232,0.3)",
-        // 🆕 꿈결 — 레퍼런스의 "안개 속에 떠 있는" 느낌. 테두리 대신 빛으로 띄운다.
-        dream: "0 2px 6px rgba(74,60,99,0.06), 0 18px 48px -20px rgba(168,107,232,0.45)",
-        portal: "0 0 0 1px rgba(255,255,255,0.6), 0 0 32px -6px rgba(168,107,232,0.55)",
+        soft: "var(--glass-shadow)",
+        lift: "var(--glass-shadow)",
+        dream: "var(--glass-shadow)",
+        portal: "0 0 0 1px rgb(255 255 255 / 0.6), var(--glass-shadow)",
       },
       letterSpacing: {
         tightish: "-0.011em",

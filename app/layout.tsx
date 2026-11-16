@@ -1,6 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
+// 글래스 디자인 층(2026-11-16). 순서가 중요하다 — globals(Tailwind) 뒤라야 같은 이름의 유틸리티를 이긴다.
+import "@/styles/tokens.css";
+import "@/styles/background.css";
+import "@/styles/glass.css";
+import "@/styles/buttons.css";
+import "@/styles/tabbar.css";
 import { APP_DESCRIPTION, APP_NAME } from "@/modules/brand";
 import DreamSky from "@/components/home/DreamSky";
 import ThemeToggle from "@/components/shell/ThemeToggle";
@@ -29,7 +35,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#efe7f3",
+  themeColor: "#eef1f6", // styles/tokens.css --background
 };
 
 export default async function RootLayout({

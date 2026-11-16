@@ -1,0 +1,85 @@
+/*
+ * 하단 탭바 — 화면 아래에 떠 있는 원형 유리 버튼. (2026-11-16 글래스 디자인)
+ * 선택된 탭은 더 크고 밝게. 구조는 components/trip/TripTabBar.tsx.
+ *
+ * 탭바 자체는 position:fixed 이므로 PageShell(전환 transform) 밖에 둔다(TripTabBar 주석).
+ */
+.glass-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  z-index: 40;
+  display: flex;
+  justify-content: center;
+  pointer-events: none; /* 바깥 빈 곳은 아래 내용이 눌리게 */
+}
+
+.glass-tabbar__list {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 9999px;
+  background-color: rgb(var(--glass-bg) / var(--glass-alpha));
+  border: 1px solid rgb(var(--glass-border) / var(--glass-border-alpha));
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+  box-shadow: var(--glass-shadow);
+}
+
+.glass-tab {
+  width: 3.25rem;
+  height: 3.25rem;
+  border-radius: 9999px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  color: rgb(var(--muted));
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    width 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms ease,
+    color 200ms ease;
+}
+.glass-tab:hover {
+  color: rgb(var(--ink));
+}
+
+/* 선택된 탭: 한 단계 크고, 거의 불투명한 밝은 유리 */
+.glass-tab[aria-current="page"] {
+  width: 4rem;
+  height: 4rem;
+  color: rgb(var(--ink));
+  font-weight: 600;
+  background-color: rgb(var(--glass-bg) / 0.92);
+  border: 1px solid rgb(var(--glass-border) / 0.9);
+  box-shadow: 0 6px 18px -10px rgb(15 23 42 / 0.35);
+}
+.dark .glass-tab[aria-current="page"] {
+  background-color: rgb(255 255 255 / 0.16);
+  border-color: rgb(255 255 255 / 0.22);
+}
+
+.glass-tab__badge {
+  margin-left: 2px;
+  color: rgb(var(--muted-soft));
+}
+
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .glass-tabbar__list {
+    background-color: rgb(var(--glass-bg) / var(--glass-alpha-fallback));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-tab {
+    transition: none;
+  }
+}

@@ -145,7 +145,7 @@ export default function Companion({
   const line = reaction === "feed" ? `${snackName} 냠냠냠…` : reaction === "fed" ? `맛있다! 고마워 ${snackEmoji}` : reaction === "clear" ? `루트 클리어! ${snackName} 주세요 ${snackEmoji}` : reaction === "poke" ? pickLine(POKE_LINES, talk) : gotItem ? `${gotItem.region} ${gotItem.name} 받았다! ${gotItem.emoji}` : pickLine(view.lines, talk);
 
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface/70 px-3 py-2.5 shadow-soft backdrop-blur">
+    <div className="mt-4 flex flex-wrap items-center gap-3 glass-card px-3 py-2.5">
       <button
         ref={gurumiButton}
         type="button"

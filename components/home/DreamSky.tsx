@@ -1,16 +1,16 @@
-// [셸] 꿈결 배경 — 라벤더 하늘 · 안개 구름. (2026-11-02 디자인 레퍼런스)
+// [셸] 앱 배경 — 밝고 흐릿한 그라데이션 + 천천히 떠다니는 빛. (2026-11-16 글래스 디자인)
 //
-// 왜 CSS 로 그리나
-//   레퍼런스는 남의 3D 일러스트다. **제품에 그 그림을 박을 수는 없다**(저작권).
-//   그래서 거기서 읽은 것만 옮긴다 — 위에서 아래로 번지는 하늘과
-//   가장자리로 갈수록 흐려지는 안개.
-//   덤으로 이미지가 아니라서 **무게가 0**이고 어떤 화면 크기에도 늘어난다.
+// 예전엔 라벤더 하늘·안개 구름(2026-11-02 꿈결)이었다. 이름은 그대로 두고 그림만 바꿨다 —
+//   layout 과 다른 화면이 이 컴포넌트 이름을 알고 있어서다.
+//
+// 왜 CSS 로 그리나: 사진 대신 그라데이션(오너 승인) — 무게 0, 저작권 걱정 없음, 다크 모드는 값만 바꿔 따라온다.
+//   색·그림은 styles/background.css 와 styles/tokens.css. 여기는 자리만 잡는다.
 //
 // `aria-hidden` + `pointer-events-none`: 읽을 내용이 아니고 눌릴 일도 없다.
 //   WeatherScene 과 같은 규칙이다(배경은 내용 위로 올라오지 않는다).
 //
 // z 순서: **DreamSky(-z-20) < WeatherScene(-z-10) < 내용**.
-//   날씨가 하늘을 덮어써야 "오늘 비 온다"가 보인다. 반대로 쌓으면 하늘이 날씨를 가린다.
+//   날씨가 배경을 덮어써야 "오늘 비 온다"가 보인다. 반대로 쌓으면 배경이 날씨를 가린다.
 //
 // 📍 app/layout.tsx 에서 **한 번만** 마운트한다. 화면마다 붙이면 넘길 때 배경이 깜빡인다.
 export default function DreamSky() {
@@ -19,16 +19,9 @@ export default function DreamSky() {
       aria-hidden
       className="pointer-events-none fixed inset-0 -z-20 overflow-hidden"
     >
-      {/* 하늘 — 위 라벤더에서 아래 크림으로. 레퍼런스의 세로 흐름 그대로다. */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_bottom,var(--sky-top)_0%,var(--sky-mid)_35%,var(--sky-low)_62%,var(--sky-bottom)_100%)]" />
-
-      {/* 구름 — 흰 덩어리를 흐리게. 셋만 둔다, 많아지면 배경이 시끄러워진다. */}
-      <div className="absolute left-[-8%] top-[22%] h-40 w-72 rounded-full bg-[rgb(var(--cloud)/0.55)] blur-3xl" />
-      <div className="absolute right-[-10%] top-[12%] h-48 w-80 rounded-full bg-[rgb(var(--cloud)/0.5)] blur-3xl" />
-      <div className="absolute left-[20%] top-[44%] h-32 w-96 rounded-full bg-[rgb(var(--cloud)/0.4)] blur-3xl" />
-
-      {/* 아래쪽 안개 — 본문이 지평선 위에 떠 있는 것처럼 보이게 바닥을 눕힌다. */}
-      <div className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(to_top,var(--sky-bottom)_0%,transparent_100%)]" />
+      <div className="app-sky absolute inset-0" />
+      <div className="app-glow app-glow--cool absolute left-[-10%] top-[18%] h-64 w-80" />
+      <div className="app-glow app-glow--warm absolute right-[-12%] top-[52%] h-72 w-96" />
     </div>
   );
 }

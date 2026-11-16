@@ -1,0 +1,116 @@
+/*
+ * 디자인 토큰 — iOS 글래스모피즘. (2026-11-16 오너 디자인 브리프)
+ *
+ * 색·반경·블러 값은 **여기 한 곳**에서만 정한다. 화면 코드는 역할 이름(surface·paper·ink·muted·line·brand)과
+ *   아래 glass-* 변수만 쓴다 → 값을 바꾸면 전 화면이 따라온다(tailwind.config.ts 가 RGB 채널을 읽는다).
+ *
+ * 예전 꿈결(라벤더) 팔레트에서 바뀐 것
+ *   - 기본은 흰색·밝은 회색. 본문은 거의 검정(#1C1C1E), 보조는 iOS 회색.
+ *   - 포인트(brand)는 상태 표시용 파랑 하나. 화면을 칠하는 색이 아니다.
+ *   - 상태 색: 켜짐=초록 점, 값 증가=빨강, 감소=파랑.
+ *
+ * 다크 모드는 유지(오너 11-16): 같은 이름을 어두운 유리 값으로 갈아끼운다.
+ */
+:root {
+  /* 바닥색 — 배경 그라데이션이 그려지기 전 한순간에 보이는 색 */
+  --background: #eef1f6;
+  --foreground: #1c1c1e;
+
+  /* 역할 색 (RGB 채널 — `bg-paper/90` 같은 알파 유틸이 되도록) */
+  --surface: 255 255 255;
+  --paper: 247 248 250;
+  --paper-soft: 236 239 244;
+  --ink: 28 28 30;
+  --ink-soft: 58 58 60;
+  --muted: 99 99 102;
+  --muted-soft: 128 128 134; /* 흰 유리 위 4.5:1 근처 — 이보다 옅으면 안 읽힌다 */
+  --line: 220 224 232;
+  --line-soft: 234 237 242;
+
+  /* 포인트 — iOS 파랑 */
+  --brand-50: 235 244 255;
+  --brand-100: 214 232 255;
+  --brand-200: 178 212 255;
+  --brand-300: 128 186 255;
+  --brand-400: 64 156 255;
+  --brand-500: 10 132 255;
+  --brand-600: 0 122 255;
+  --brand-700: 0 98 204;
+
+  /* 상태 색 — 화면을 칠하지 말고 점·숫자에만 */
+  --status-on: 52 199 89;
+  --status-up: 255 59 48;
+  --status-down: 10 132 255;
+
+  /* 유리 */
+  --glass-bg: 255 255 255;
+  --glass-alpha: 0.42; /* 카드 */
+  --glass-alpha-strong: 0.68; /* 시트·헤더·탭바 — 위에 글이 많다 */
+  --glass-alpha-fallback: 0.9; /* backdrop-filter 를 못 쓰는 브라우저 */
+  --glass-border: 255 255 255;
+  --glass-border-alpha: 0.6;
+  --glass-blur: 24px;
+  --glass-blur-strong: 30px;
+  --glass-saturate: 170%;
+  --glass-shadow: 0 1px 1px rgb(15 23 42 / 0.03), 0 10px 30px -18px rgb(15 23 42 / 0.18);
+
+  /* 반경 */
+  --radius-control: 16px; /* 입력칸·작은 카드 (rounded-xl) */
+  --radius-card: 24px; /* 카드 (rounded-2xl) */
+  --radius-sheet: 28px; /* 시트 (rounded-3xl) */
+
+  /* 배경(styles/background.css 가 쓴다) */
+  --sky-top: #e6ecf5;
+  --sky-mid: #edf0f6;
+  --sky-low: #f4f0f0;
+  --sky-bottom: #f8f4ee;
+  --cloud: 196 214 255; /* 차가운 빛 번짐 */
+  --glow-warm: 255 214 196; /* 따뜻한 빛 번짐 */
+
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0e1014;
+  --foreground: #f2f2f7;
+
+  --surface: 44 44 48;
+  --paper: 24 25 30;
+  --paper-soft: 38 39 46;
+  --ink: 242 242 247;
+  --ink-soft: 216 216 222;
+  --muted: 174 174 180;
+  --muted-soft: 142 142 150;
+  --line: 62 64 72;
+  --line-soft: 46 48 56;
+
+  --brand-50: 10 36 70;
+  --brand-100: 14 52 100;
+  --brand-200: 22 78 146;
+  --brand-300: 64 140 230;
+  --brand-400: 64 156 255;
+  --brand-500: 10 132 255;
+  --brand-600: 64 156 255;
+  --brand-700: 128 186 255;
+
+  --status-on: 48 209 88;
+  --status-up: 255 69 58;
+  --status-down: 64 156 255;
+
+  --glass-bg: 40 40 46;
+  --glass-alpha: 0.5;
+  --glass-alpha-strong: 0.72;
+  --glass-alpha-fallback: 0.94;
+  --glass-border: 255 255 255;
+  --glass-border-alpha: 0.12;
+  --glass-shadow: 0 1px 1px rgb(0 0 0 / 0.2), 0 12px 32px -18px rgb(0 0 0 / 0.6);
+
+  --sky-top: #0f131b;
+  --sky-mid: #141925;
+  --sky-low: #1a1f2c;
+  --sky-bottom: #20242f;
+  --cloud: 70 96 150;
+  --glow-warm: 120 80 70;
+
+  color-scheme: dark;
+}

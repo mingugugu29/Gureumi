@@ -114,7 +114,7 @@ export default function TripComments({ tripId }: TripCommentsProps) {
   const left = COMMENT_MAX - draft.length;
 
   return (
-    <section aria-labelledby="trip-comments-title" className="mt-5 rounded-2xl border border-line bg-surface/70 p-4 shadow-soft">
+    <section aria-labelledby="trip-comments-title" className="glass-card mt-5 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 id="trip-comments-title" className="text-base font-semibold text-ink">
           💬 일행 코멘트{comments.length > 0 ? ` ${comments.length}` : ""}

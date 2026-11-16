@@ -1,0 +1,66 @@
+/*
+ * 유리 면 — 카드·시트·헤더. (2026-11-16 글래스 디자인)
+ *
+ * 두 층으로 나눴다
+ *   1) 기존 역할 클래스(`bg-surface`·`bg-paper`·`bg-paper-soft`)를 **반투명**으로 바꾼다.
+ *      화면 70여 곳의 클래스를 고치지 않고 스타일 층만 교체하려는 것(브리프: 클래스명 유지).
+ *      여기에는 blur 를 걸지 **않는다** — 작은 칩·입력칸까지 수십 개가 blur 를 쓰면 폰이 버벅이고,
+ *      backdrop-filter 는 안쪽 position:fixed 의 기준을 바꿔 버린다.
+ *   2) 큰 면(카드·시트·헤더)에만 `.glass-card` / `.glass-sheet` / `.glass-bar` 를 붙여 blur 를 건다.
+ *
+ * ⚠️ 이 파일은 globals.css(Tailwind) **뒤에** 불려야 같은 이름의 유틸리티를 이긴다 — app/layout.tsx 의 import 순서.
+ */
+
+/* ── 1) 역할 클래스를 반투명으로 ── */
+.bg-surface {
+  background-color: rgb(var(--glass-bg) / var(--glass-alpha));
+  border-color: rgb(var(--glass-border) / var(--glass-border-alpha));
+}
+.bg-paper {
+  background-color: rgb(var(--paper) / 0.6);
+}
+.bg-paper-soft {
+  background-color: rgb(var(--paper-soft) / 0.6);
+}
+
+/* ── 2) 큰 유리 면 ── */
+.glass-card,
+.glass-sheet,
+.glass-bar {
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  border: 1px solid rgb(var(--glass-border) / var(--glass-border-alpha));
+}
+
+.glass-card {
+  background-color: rgb(var(--glass-bg) / var(--glass-alpha));
+  border-radius: var(--radius-card);
+  box-shadow: var(--glass-shadow);
+}
+
+/* 시트: 글이 많아 더 불투명하게 — 반투명 위에서 글자가 흐리면 안 된다(브리프 가독성) */
+.glass-sheet {
+  background-color: rgb(var(--glass-bg) / var(--glass-alpha-strong));
+  -webkit-backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur-strong)) saturate(var(--glass-saturate));
+}
+
+/* 상단 고정 헤더 같은 띠 */
+.glass-bar {
+  background-color: rgb(var(--glass-bg) / var(--glass-alpha-strong));
+  border-width: 0 0 1px;
+}
+
+/* ── backdrop-filter 를 못 쓰는 브라우저: 불투명도를 올려 글자를 지킨다 ── */
+@supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .bg-surface,
+  .glass-card,
+  .glass-sheet,
+  .glass-bar {
+    background-color: rgb(var(--glass-bg) / var(--glass-alpha-fallback));
+  }
+  .bg-paper,
+  .bg-paper-soft {
+    background-color: rgb(var(--paper) / var(--glass-alpha-fallback));
+  }
+}

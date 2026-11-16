@@ -5,60 +5,11 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  /* 꿈결 팔레트(2026-11-02). 하늘 그림은 <DreamSky /> 가 그리고,
-     여기 배경색은 **그 뒤에 깔리는 바닥**이다 — 로딩 순간 흰 화면이 번쩍이지 않게. */
-  --background: #efe7f3;
-  --foreground: #4a3c63;
-
-  /* 색 토큰 — RGB 채널(알파 유틸 `bg-paper/90` 이 되도록). tailwind.config.ts 가 읽는다. */
-  --surface: 255 255 255;
-  --paper: 247 241 234;
-  --paper-soft: 240 233 246;
-  --ink: 74 60 99;
-  --ink-soft: 102 85 128;
-  --muted: 126 110 153;
-  --muted-soft: 169 155 192;
-  --line: 226 217 240;
-  --line-soft: 239 233 248;
-  --brand-50: 247 241 254;
-  --brand-100: 238 226 252;
-  --brand-200: 220 198 248;
-
-  /* 하늘(DreamSky) */
-  --sky-top: #cfc3e8;
-  --sky-mid: #dccde8;
-  --sky-low: #ebd6e4;
-  --sky-bottom: #f8f0e6;
-  --cloud: 255 255 255;
-  color-scheme: light;
-}
-
-/* 다크 모드 — <html class="dark">. 값만 갈아끼우므로 화면 코드는 그대로다. */
-.dark {
-  --background: #171226;
-  --foreground: #ebe4f7;
-
-  --surface: 38 31 58;
-  --paper: 32 26 48;
-  --paper-soft: 42 34 64;
-  --ink: 235 228 247;
-  --ink-soft: 205 194 226;
-  --muted: 168 156 194;
-  --muted-soft: 125 112 150;
-  --line: 70 58 96;
-  --line-soft: 52 43 76;
-  --brand-50: 44 32 70;
-  --brand-100: 58 42 92;
-  --brand-200: 84 58 130;
-
-  --sky-top: #1a1433;
-  --sky-mid: #271d4a;
-  --sky-low: #3a2a5e;
-  --sky-bottom: #4a3570;
-  --cloud: 120 100 180;
-  color-scheme: dark;
-}
+/*
+ * 색·반경·블러 토큰(:root / .dark)은 2026-11-16 글래스 디자인부터 `styles/tokens.css` 한 곳에 있다.
+ * 유리 면·버튼·탭바·배경 스타일도 `styles/` 아래 파일별로 나눴다. 불러오는 순서는 app/layout.tsx
+ * (이 파일 **다음**에 불러야 같은 이름의 Tailwind 유틸리티를 이긴다).
+ */
 
 @layer base {
   html {
@@ -76,7 +27,7 @@
 
   /* 미니멀 포커스 링(브랜드 인디고) */
   :focus-visible {
-    outline: 2px solid #a86be8; /* colors.brand.500 */
+    outline: 2px solid rgb(var(--brand-500)); /* styles/tokens.css */
     outline-offset: 2px;
   }
 }
@@ -132,9 +83,10 @@
     position: sticky;
     bottom: 0;
     margin: 1.25rem -1.25rem 0;
-    border-top: 1px solid #e2d9f0; /* colors.line */
-    background: rgb(250 246 253 / 0.92);
-    backdrop-filter: blur(8px);
+    border-top: 1px solid rgb(var(--glass-border) / var(--glass-border-alpha));
+    background: rgb(var(--glass-bg) / var(--glass-alpha-strong));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+    backdrop-filter: blur(var(--glass-blur));
     padding: 0.875rem 1.25rem calc(0.875rem + env(safe-area-inset-bottom));
   }
 

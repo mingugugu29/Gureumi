@@ -77,7 +77,7 @@ import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
 import TidyBar from "./TidyBar";
 import TripTabBar from "./TripTabBar";
-import { DEFAULT_TRIP_TAB, parseTripTab, searchWithTab, type TripTab } from "@/modules/trip/tripTab";
+import { DEFAULT_TRIP_TAB, parseTripTab, searchWithTab, TRIP_TABS, type TripTab } from "@/modules/trip/tripTab";
 import TripMap, { type TripMapGroup } from "./TripMap";
 import WeatherBadge from "./WeatherBadge";
 
@@ -667,7 +667,14 @@ export default function RouteEditor({
           <RoleBanner
             role={role}
             displayName={displayName}
-            preview={rolePreview}
+            // 권한 미리보기 링크에 **지금 탭**을 싣는다 — 서버가 만든 쿼리는 처음 연 탭이라
+            //   탭을 바꾼 뒤 누르면 옛 탭으로 돌아갔다(Codex G 권장).
+            preview={
+              rolePreview && {
+                ...rolePreview,
+                query: searchWithTab(rolePreview.query, tab).replace(/^\?/, ""),
+              }
+            }
           />
 
           {/* Day 선택은 모든 탭이 같이 쓴다 — 일정에서 Day2 를 보다 지도로 가면 지도도 Day2. (Codex 0-4) */}
@@ -866,9 +873,10 @@ export default function RouteEditor({
             </>
           )}
 
-          {/* ───────── 📖 기록 ───────── */}
-          {tab === "journal" && (
-            <>
+          {/* ───────── 📖 기록 ─────────
+              기록·일행 탭은 **숨기기만** 하고 내리지 않는다 — 내리면 쓰다 만 기록·코멘트 초안과
+              구르미 반응이 탭을 옮기는 순간 사라진다(Codex G 검증). 지도만 비용 때문에 내린다. */}
+          <div hidden={tab !== "journal"}>
               <TravelJournal
                 recordKey={recordKey}
                 days={trip.days}
@@ -877,12 +885,10 @@ export default function RouteEditor({
                 canWrite={can(role, "stop:note")}
               />
               {commentsOn && <TripComments tripId={trip.id} />}
-            </>
-          )}
+          </div>
 
           {/* ───────── 👥 일행 ───────── */}
-          {tab === "party" && (
-            <>
+          <div hidden={tab !== "party"}>
               {/* 🧪 동행 캐릭터 (G1 시험). 아니다 싶으면 이 블록과 `components/trip/Companion.tsx`,
                   `modules/companion/` 을 지우면 끝난다 — 다른 기능은 이 캐릭터를 모른다. */}
               <Companion
@@ -943,8 +949,13 @@ export default function RouteEditor({
                   여행을 💾 저장하면 일행을 초대할 수 있어요.
                 </p>
               )}
-            </>
-          )}
+          </div>
+
+          {/* 화면 읽기 프로그램에 "지금 어느 화면인지" 알린다 — 탭을 바꾸면 맨 위로만 올라가고
+              포커스는 탭바에 남으므로, 바뀐 걸 소리로도 알려 준다(Codex G 권장). */}
+          <p className="sr-only" aria-live="polite">
+            {TRIP_TABS.find((t) => t.id === tab)?.label} 화면
+          </p>
 
           {/* 아래 탭바에 내용이 가리지 않게 */}
           <div aria-hidden className="h-20 lg:h-16" />

@@ -5,6 +5,7 @@
 //
 // body 로 포털을 띄운다 — 편집기 셸은 화면 전환 중 transform 이 걸려서, 그 안의 position:fixed 는
 //   화면이 아니라 셸 기준으로 비뚤게 뜬다(RouteEditor 의 다른 시트들이 셸 밖에 있는 이유와 같다).
+import { BookMarked, ShoppingBasket, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { SOUVENIRS, STAMP_SOUVENIR, collectedCount, souvenirCount, type GurumiBag } from "@/modules/companion/souvenir";
@@ -67,7 +68,7 @@ export default function GurumiBagSheet({ bag, onClose }: GurumiBagSheetProps) {
         <header className="flex items-start justify-between gap-3">
           <div>
             <h2 id="gurumi-bag-title" className="text-lg font-bold tracking-tightish text-ink">
-              🧺 구르미 간식창고
+              <ShoppingBasket aria-hidden size={18} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />구르미 간식창고
             </h2>
             <p className="mt-0.5 text-xs text-muted">
               다녀온 여행지 특산품이 쌓여요 — 구르미 간식이 바로 그 특산품이에요
@@ -80,13 +81,13 @@ export default function GurumiBagSheet({ bag, onClose }: GurumiBagSheetProps) {
             aria-label="닫기"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-paper-soft"
           >
-            ✕
+            <X aria-hidden size={18} strokeWidth={1.75} />
           </button>
         </header>
 
         <section aria-labelledby="gurumi-dex-title" className="mt-4">
           <h3 id="gurumi-dex-title" className="text-sm font-semibold text-ink">
-            🍱 특산품 도감 · {collected}/{ENTRIES.length}
+            <BookMarked aria-hidden size={14} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />특산품 도감 · {collected}/{ENTRIES.length}
           </h3>
           <p className="mt-0.5 text-xs text-muted">여행 첫날 그 지역 특산품을 받아요. 구르미 간식이 바로 그 특산품이에요.</p>
           <ul className="mt-2 grid grid-cols-3 gap-2">

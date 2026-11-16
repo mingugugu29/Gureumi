@@ -5,6 +5,7 @@
 // groups 로 여러 Day를 한꺼번에 그릴 수 있다.
 //   Day 하나만 보기 = groups 길이 1, 전체 보기 = Day 전부.
 //   Day마다 색이 달라 어느 날 동선인지 한눈에 구분된다.
+import { Loader2, LocateFixed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { LatLng, Stop, WeatherCondition } from "@/types";
 import { loadGoogleMaps } from "@/modules/map/loader";
@@ -295,7 +296,7 @@ export default function TripMap({
             aria-label={me.position ? "내 위치로 이동" : "내 위치 보기"}
             className="flex items-center gap-1.5 rounded-full bg-surface/95 px-3 py-2 text-xs font-semibold text-ink shadow-soft backdrop-blur transition hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span aria-hidden>{me.status === "asking" ? "⏳" : "📍"}</span>
+            {me.status === "asking" ? <Loader2 aria-hidden size={14} strokeWidth={1.75} className="animate-spin" /> : <LocateFixed aria-hidden size={14} strokeWidth={1.75} />}
             {me.position ? "내 위치" : "내 위치 보기"}
           </button>
         </div>
@@ -304,10 +305,10 @@ export default function TripMap({
       {status !== "ready" && (
         <div className="absolute inset-0 flex items-center justify-center bg-paper-soft p-4 text-center text-sm">
           {status === "loading" ? (
-            <span className="text-muted-soft">🗺️ 지도를 불러오는 중…</span>
+            <span className="text-muted-soft">지도를 불러오는 중…</span>
           ) : (
             <span className="text-amber-700 dark:text-amber-300">
-              🗺️ 지도를 표시할 수 없습니다.
+              지도를 표시할 수 없습니다.
               <br />
               <span className="text-xs text-muted">{errorMsg}</span>
             </span>

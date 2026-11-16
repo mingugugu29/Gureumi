@@ -9,6 +9,7 @@
 // 📌 **모든 권한이 볼 수 있다.** 보기 전용에게도 보여주는 이유: 같이 짜는 사람이
 //    누군지는 권한이 아니라 화면의 일부다(members 라우트 주석). 보기 전용이
 //    "이 여행에 내가 혼자 있나?" 하고 헷갈리면 안 된다.
+import { Palette, TriangleAlert, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ActorRef, Stop, TripRole } from "@/types";
 import { sameActor } from "@/modules/party/identity";
@@ -115,7 +116,7 @@ export default function MemberSheet({
         <header className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tightish text-ink">
-              👥 일행 {members.length > 0 && `${members.length}명`}
+              <Users aria-hidden size={18} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />일행 {members.length > 0 && `${members.length}명`}
             </h2>
             <p className="mt-0.5 text-xs text-muted">
               이 여행을 같이 보고 있는 사람들이에요
@@ -127,7 +128,7 @@ export default function MemberSheet({
             aria-label="닫기"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-paper-soft"
           >
-            ✕
+            <X aria-hidden size={18} strokeWidth={1.75} />
           </button>
         </header>
 
@@ -139,7 +140,7 @@ export default function MemberSheet({
           <p className="mt-4 text-xs text-muted-soft">불러오는 중…</p>
         ) : members.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-line px-3 py-6 text-center text-xs text-muted-soft">
-            아직 일행이 없어요 — 🔗 일행 초대로 링크를 보내 보세요
+            아직 일행이 없어요 — 일행 초대로 링크를 보내 보세요
           </p>
         ) : (
           <ul className="mt-3">
@@ -167,7 +168,7 @@ export default function MemberSheet({
               aria-expanded={pickingGurumi}
               className="flex w-full items-center justify-between text-sm font-semibold text-ink"
             >
-              <span>🎨 내 구르미 바꾸기</span>
+              <span className="inline-flex items-center gap-1.5"><Palette aria-hidden size={14} strokeWidth={1.75} /> 내 구르미 바꾸기</span>
               <span aria-hidden className="text-muted">{pickingGurumi ? "접기" : "열기"}</span>
             </button>
             {pickingGurumi && <GurumiPicker value={myGurumi} busy={busy} onChange={(next) => void pickGurumi(next)} />}
@@ -234,7 +235,7 @@ export default function MemberSheet({
         )}
 
         <p className="mt-3 text-xs text-muted-soft">
-          ⚠️ 지금은 목업이라 서버를 다시 켜면 참여 기록이 처음 상태로 돌아가요. (V4에서 저장 연결)
+          <TriangleAlert aria-hidden size={12} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />지금은 목업이라 서버를 다시 켜면 참여 기록이 처음 상태로 돌아가요. (V4에서 저장 연결)
         </p>
       </div>
     </div>

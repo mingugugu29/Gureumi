@@ -5,6 +5,7 @@
 // 왜 필요한가: 주소를 외워서 치게 하면 안 된다. 눈에 보이는 입구가 있어야 한다.
 //
 // 위치는 **오른쪽 아래**다 — 왼쪽 아래는 Next.js 개발 표시기가 쓰고 있어 겹친다.
+import { KeyRound } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -33,7 +34,7 @@ export default function SettingsLauncher({
       //   아래에 붙는 버튼 바와 층이 겹칠 만큼 넓다.
       className={`fixed ${aboveTabBar ? "bottom-[calc(6.5rem+env(safe-area-inset-bottom))]" : "bottom-5"} right-5 z-30 grid h-12 w-12 place-items-center rounded-full border border-line bg-surface/95 text-sm font-medium text-ink-soft shadow-lift backdrop-blur transition hover:border-brand-300 hover:text-ink sm:flex sm:h-auto sm:w-auto sm:items-center sm:gap-2 sm:px-4 sm:py-2.5`}
     >
-      <span aria-hidden>🔑</span>
+      <KeyRound aria-hidden size={18} strokeWidth={1.75} />
       <span className="hidden sm:inline">API 키</span>
       {incomplete && (
         <span

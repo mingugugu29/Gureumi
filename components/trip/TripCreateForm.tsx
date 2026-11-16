@@ -9,6 +9,7 @@
 //   "여행지와 날짜만 정하면 된다"는 안내문과 화면이 실제로 같아졌다.
 //   데이터(`TripDraft.moodIds`)는 빈 배열로 남겨 둔다 — v1 추천 경로가 아직 그 값을 쓰고,
 //   지금 타입까지 걷어내면 V4 전에 앱이 통째로 죽는다(체크포인트 §5 "추가 후 제거").
+import { CalendarDays, MapPin, Plane } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import type { LatLng } from "@/types";
@@ -118,7 +119,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
       <div className="mx-auto w-full max-w-5xl px-4 pb-10 pt-5 lg:pt-10">
         <header className="mb-6">
           <span className="hidden items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 lg:inline-flex">
-            ✈️ 함께 짜는 여행 루트
+            <Plane aria-hidden size={12} strokeWidth={1.75} className="mr-1 inline align-[-1px]" />함께 짜는 여행 루트
           </span>
           {/* 폰에서는 상단 헤더가 이미 "여행 만들기"라고 말하고 있다.
               그래서 여기서는 같은 말을 반복하지 않고 한 번 더 말을 건다. */}
@@ -141,7 +142,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
             />
             {draft.base && (
               <p className="mt-2 rounded-xl bg-paper-soft px-3 py-2 text-xs text-muted">
-                📍 {draft.placeName || "지도에서 지정한 위치"}
+                <MapPin aria-hidden size={13} strokeWidth={1.75} className="mr-1 inline align-[-2px]" />{draft.placeName || "지도에서 지정한 위치"}
                 <span className="text-muted-soft">
                   {" "}
                   ({draft.base.lat.toFixed(5)}, {draft.base.lng.toFixed(5)})
@@ -182,7 +183,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
               </div>
               {duration && (
                 <p className="mt-2 text-xs text-brand-700">
-                  🗓️ {duration.label} — 일정표가 Day {duration.days}개로 만들어져요
+                  <CalendarDays aria-hidden size={13} strokeWidth={1.75} className="mr-1 inline align-[-2px]" />{duration.label} — 일정표가 Day {duration.days}개로 만들어져요
                 </p>
               )}
             </div>
@@ -228,7 +229,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
                 disabled={submitted && !ready}
                 className="w-full rounded-xl bg-ink px-4 py-3.5 text-sm font-semibold text-paper transition hover:bg-brand-600 disabled:opacity-40"
               >
-                {isEditing ? "수정 반영하기" : "다음 — 일정표 만들기 →"}
+                {isEditing ? "수정 반영하기" : "다음 — 일정표 만들기"}
               </button>
             </div>
           </div>

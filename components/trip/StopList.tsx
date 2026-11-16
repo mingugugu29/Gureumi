@@ -6,6 +6,8 @@
 //   모바일 터치에서는 HTML5 DnD가 동작하지 않으므로 ▲▼ 버튼을 함께 둔다.
 //   이 버튼은 접근성(키보드 사용자)에도 필요하므로 모바일 대응만을 위한 군더더기가 아니다.
 import { useState } from "react";
+import { ArrowDown, ChevronDown, ChevronUp, GripVertical, House, MessageCircle, Star, ThumbsUp, X } from "lucide-react";
+import TravelModeIcon from "./TravelModeIcon";
 import type { ActorRef, Stop, TripMember, TripRole } from "@/types";
 import type { RouteLeg } from "@/modules/trip/route";
 import { formatDistance, formatDuration, travelModeSpec } from "@/modules/trip/travel";
@@ -100,7 +102,7 @@ export default function StopList({
         aria-hidden
         className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-paper/15 text-sm"
       >
-        🏠
+        <House aria-hidden size={15} strokeWidth={1.75} />
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">
@@ -149,10 +151,10 @@ export default function StopList({
             {/* 구간 안내: 숙소→1, 1→2 … */}
             {leg && (
               <div className="flex items-center gap-2 py-1 pl-5 text-xs text-muted">
-                <span className="text-muted-soft">↓</span>
+                <ArrowDown aria-hidden size={12} strokeWidth={1.5} className="text-muted-soft" />
                 <span>
                   {leg.fromStopId === null ? "숙소에서 " : ""}
-                  <span aria-hidden>{travelModeSpec(leg.mode).emoji}</span>{" "}
+                  <TravelModeIcon mode={leg.mode} size={12} className="mr-0.5 inline align-[-2px]" />
                   {travelModeSpec(leg.mode).label} {formatDuration(leg.minutes)}
                   <span className="text-muted-soft">
                     {" "}
@@ -227,12 +229,12 @@ export default function StopList({
                 <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted">
                   <span>{CATEGORY_LABEL[stop.place.category] ?? "장소"}</span>
                   {stop.place.rating != null && (
-                    <span className="text-amber-600">★ {stop.place.rating}</span>
+                    <span className="inline-flex items-center gap-0.5 text-amber-600"><Star aria-hidden size={11} strokeWidth={1.75} className="fill-current" /> {stop.place.rating}</span>
                   )}
                 </p>
                 {stop.note && (
                   <p className="mt-1 truncate text-xs text-muted-soft">
-                    💬 {stop.note}
+                    <MessageCircle aria-hidden size={11} strokeWidth={1.75} className="mr-1 inline align-[-1px]" />{stop.note}
                   </p>
                 )}
                 {/* 누가 눌렀는지. (V5-c)
@@ -242,7 +244,7 @@ export default function StopList({
                     아무도 안 눌렀으면 줄 자체가 없다 — "0명"은 적을 가치가 없다. */}
                 {voterText && (
                   <p className="mt-1 truncate text-xs text-brand-700">
-                    👍 {voterText}
+                    <ThumbsUp aria-hidden size={11} strokeWidth={1.75} className="mr-1 inline align-[-1px]" />{voterText}
                   </p>
                 )}
               </button>
@@ -271,7 +273,7 @@ export default function StopList({
                   iVoted && !canVote ? "opacity-80" : "",
                 ].join(" ")}
               >
-                👍 {voteCount(stop.voters)}
+                <ThumbsUp aria-hidden size={13} strokeWidth={1.75} /> {voteCount(stop.voters)}
               </button>
 
               {/* 순서 이동(모바일·키보드용) — 권한 없으면 아예 자리를 비운다 */}
@@ -284,7 +286,7 @@ export default function StopList({
                     aria-label="위로 이동"
                     className="px-2 py-0.5 text-xs text-muted-soft hover:text-ink disabled:opacity-25 sm:px-1 sm:py-0"
                   >
-                    ▲
+                    <ChevronUp aria-hidden size={16} strokeWidth={1.75} />
                   </button>
                   <button
                     type="button"
@@ -293,7 +295,7 @@ export default function StopList({
                     aria-label="아래로 이동"
                     className="px-2 py-0.5 text-xs text-muted-soft hover:text-ink disabled:opacity-25 sm:px-1 sm:py-0"
                   >
-                    ▼
+                    <ChevronDown aria-hidden size={16} strokeWidth={1.75} />
                   </button>
                 </div>
               )}
@@ -306,7 +308,7 @@ export default function StopList({
                   aria-label="삭제"
                   className="shrink-0 p-2 text-sm text-muted-soft hover:text-red-500 sm:p-1"
                 >
-                  ✕
+                  <X aria-hidden size={16} strokeWidth={1.75} />
                 </button>
               )}
 
@@ -320,7 +322,7 @@ export default function StopList({
                   className="hidden shrink-0 cursor-grab select-none px-1 text-muted-soft active:cursor-grabbing sm:inline"
                   title="끌어서 순서 변경"
                 >
-                  ⋮⋮
+                  <GripVertical aria-hidden size={16} strokeWidth={1.5} />
                 </span>
               ) : (
                 // 자리를 비워 두면 카드 폭이 권한에 따라 들쭉날쭉해진다 — 같은 폭을 유지한다
@@ -329,7 +331,7 @@ export default function StopList({
                   className="hidden shrink-0 select-none px-1 text-transparent sm:inline"
                   title={reorderWhyNot ?? undefined}
                 >
-                  ⋮⋮
+                  <GripVertical aria-hidden size={16} strokeWidth={1.5} />
                 </span>
               )}
             </div>

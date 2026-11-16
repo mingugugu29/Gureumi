@@ -12,6 +12,7 @@
 // 보기 전용은 원본을 바꾸지 못한다 — 대신 **내 여행으로 복사**(새 여행 저장)만 할 수 있다.
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, CloudUpload, Copy, Loader2 } from "lucide-react";
 import type { Trip, TripRole } from "@/types";
 import { can } from "@/modules/party/permissions";
 import { copyJournal } from "@/modules/trip/journal";
@@ -198,13 +199,17 @@ export default function SaveTripControl({ trip, recordKey, role, saved, onSaved 
     }
   }
 
-  const label = busy
-    ? "저장 중…"
+  // 버튼 모양(2026-11-16 오너: "저장 버튼이 너무 투박해") — 꽉 찬 띠 대신 작은 알약.
+  //   저장할 게 있으면 진한 알약(btn-solid), 저장돼 있으면 유리 알약 + 초록 점, 복사는 유리 알약.
+  const kind: "busy" | "copy" | "clean" | "save" = busy
+    ? "busy"
     : saved && !canUpdate
-      ? "📄 내 여행으로 복사"
+      ? "copy"
       : saved && !dirty
-        ? "✓ 저장됨"
-        : "💾 저장";
+        ? "clean"
+        : "save";
+  const label = { busy: "저장 중", copy: "내 여행으로 복사", clean: "저장됨", save: "저장" }[kind];
+  const Icon = { busy: Loader2, copy: Copy, clean: Check, save: CloudUpload }[kind];
   const status = problem
     ? null
     : done && !dirty
@@ -218,7 +223,7 @@ export default function SaveTripControl({ trip, recordKey, role, saved, onSaved 
         : "저장하면 내 여행에 남아요";
 
   return (
-    <div className="flex flex-1 flex-col sm:flex-none">
+    <div className="flex flex-col items-end">
       {/* 첫 저장 중에는 화면을 가린다 — 응답이 오면 새 주소로 옮겨 가므로, 그 사이 편집은 잃기 쉽다. */}
       {busy && !saved && (
         <div
@@ -226,7 +231,10 @@ export default function SaveTripControl({ trip, recordKey, role, saved, onSaved 
           aria-live="polite"
           className="fixed inset-0 z-50 grid place-items-center bg-paper/60 backdrop-blur-[2px]"
         >
-          <span className="rounded-full bg-surface px-5 py-3 text-sm font-medium text-ink shadow-soft">여행을 저장하는 중…</span>
+          <span className="glass-card inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-ink">
+            <Loader2 aria-hidden size={16} strokeWidth={1.75} className="animate-spin" />
+            여행을 저장하는 중…
+          </span>
         </div>
       )}
       <button
@@ -235,13 +243,26 @@ export default function SaveTripControl({ trip, recordKey, role, saved, onSaved 
         disabled={busy || (canUpdate && !dirty && !problem)}
         aria-describedby="save-trip-status"
         className={[
-          "rounded-full border px-4 py-2.5 text-sm font-medium transition sm:py-2 disabled:cursor-default",
-          !saved || dirty || !canUpdate
-            ? "border-brand-300 bg-brand-50 text-brand-700 hover:border-brand-400"
-            : "border-line bg-surface text-muted",
+          "relative px-4 py-2 text-sm disabled:cursor-default",
+          kind === "save" ? "btn-solid" : "btn-glass",
+          kind === "clean" ? "text-muted" : "",
         ].join(" ")}
       >
+        <Icon
+          aria-hidden
+          size={16}
+          strokeWidth={1.75}
+          className={kind === "busy" ? "animate-spin" : undefined}
+        />
         {label}
+        {/* 상태 점 — 저장됨은 초록, 저장한 여행에 안 저장된 변경이 있으면 파랑 */}
+        {kind === "clean" && <span aria-hidden className="status-dot" />}
+        {kind === "save" && saved && dirty && (
+          <span
+            aria-hidden
+            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border-2 border-paper bg-brand-500"
+          />
+        )}
       </button>
       {/* 평소 안내는 폰에서 숨긴다 — 버튼 셋이 나란히 있어 두 줄로 접힌다. 알아야 하는 것
           (저장 안 된 변경·저장 완료)은 폰에서도 보인다. */}

@@ -5,6 +5,7 @@
 // 라디오가 아니라 두 칸 세그먼트로 두는 이유: 선택지가 둘이고 늘 둘 다 보여야 한다.
 // 폰에서 손가락으로 누를 칸(최소 44px)을 확보하려고 py 를 크게 잡고 sm 부터 줄인다.
 import { TRAVEL_MODES, type TravelMode } from "@/modules/trip/travel";
+import TravelModeIcon from "./TravelModeIcon";
 
 export interface TravelModeToggleProps {
   mode: TravelMode;
@@ -33,7 +34,9 @@ export default function TravelModeToggle({ mode, onChange }: TravelModeTogglePro
                 : "text-muted hover:text-brand-700",
             ].join(" ")}
           >
-            <span aria-hidden>{m.emoji}</span> {m.label}
+            <span className="inline-flex items-center gap-1">
+              <TravelModeIcon mode={m.id} /> {m.label}
+            </span>
           </button>
         );
       })}

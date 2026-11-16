@@ -8,6 +8,7 @@
 //
 // 이 파일이 하는 일은 **그리기와 입력 모으기**뿐이다. 호출 순서·1회 노출 규칙은
 //   modules/party/useInvites.ts 에, 권한 판정은 permissions.ts 에 있다.
+import { Link2, Lock, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { TripInvite } from "@/types";
 import {
@@ -83,7 +84,7 @@ export default function InviteSheet({ tripId, onClose }: InviteSheetProps) {
         <header className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tightish text-ink">
-              🔗 일행 초대
+              <Link2 aria-hidden size={18} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />일행 초대
             </h2>
             <p className="mt-0.5 text-xs text-muted">
               링크를 아는 사람은 이 여행에 들어올 수 있어요
@@ -95,7 +96,7 @@ export default function InviteSheet({ tripId, onClose }: InviteSheetProps) {
             aria-label="닫기"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-paper-soft"
           >
-            ✕
+            <X aria-hidden size={18} strokeWidth={1.75} />
           </button>
         </header>
 
@@ -225,11 +226,11 @@ export default function InviteSheet({ tripId, onClose }: InviteSheetProps) {
         {/* 저장되는 게 해시뿐이라는 사실은 숨길 게 아니라 **설명해야** 하는 것이다 —
             "왜 링크를 다시 못 보여주나"에 대한 유일한 답이기 때문이다. */}
         <p className="mt-5 text-xs leading-relaxed text-muted-soft">
-          🔒 링크 주소는 저장하지 않고 지문(해시)만 남겨요. 그래서 만든 순간
+          <Lock aria-hidden size={12} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />링크 주소는 저장하지 않고 지문(해시)만 남겨요. 그래서 만든 순간
           말고는 주소를 다시 보여줄 수 없어요. 끊은 링크는 기록으로 남습니다.
         </p>
         <p className="mt-1 text-xs text-muted-soft">
-          ⚠️ 지금은 목업이라 서버를 다시 켜면 만든 링크가 사라져요. (V4에서 저장
+          <TriangleAlert aria-hidden size={12} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />지금은 목업이라 서버를 다시 켜면 만든 링크가 사라져요. (V4에서 저장
           연결)
         </p>
       </div>

@@ -10,6 +10,7 @@
 //
 // 💰 비용: Autocomplete → fetchFields 1회(Essentials). 체크포인트 §5 의 규칙 그대로다.
 //   사진은 가져오지 않는다 — 목록에 사진을 깔지 않는다는 규칙도 그대로 지킨다.
+import { Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import AddressSearch from "@/components/AddressSearch";
 import type { PlaceSelection } from "@/modules/location/geocode";
@@ -48,13 +49,13 @@ export default function StopSearchSheet({
   const [tab, setTab] = useState<"search" | "trips" | "youtube">("search");
   const TABS = importFrom?.base
     ? ([
-        ["search", "🔍 검색"],
-        ["trips", "🗂️ 내 여행"],
-        ["youtube", "📺 유튜버"],
+        ["search", "검색"],
+        ["trips", "내 여행"],
+        ["youtube", "유튜버"],
       ] as const)
     : ([
-        ["search", "🔍 검색"],
-        ["trips", "🗂️ 내 여행에서"],
+        ["search", "검색"],
+        ["trips", "내 여행에서"],
       ] as const);
   /** 고른 장소. 바로 담지 않고 한 번 보여준다 — 자동완성은 엉뚱한 걸 잘 고른다. */
   const [picked, setPicked] = useState<PlaceSelection | null>(null);
@@ -83,7 +84,7 @@ export default function StopSearchSheet({
         <header className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tightish text-ink">
-              🔍 Day{dayIndex}에 담을 장소
+              <Search aria-hidden size={18} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />Day{dayIndex}에 담을 장소
             </h2>
             <p className="mt-0.5 text-xs text-muted">
               {tab === "search"
@@ -99,7 +100,7 @@ export default function StopSearchSheet({
             aria-label="닫기"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-paper-soft"
           >
-            ✕
+            <X aria-hidden size={18} strokeWidth={1.75} />
           </button>
         </header>
 
@@ -201,7 +202,7 @@ export default function StopSearchSheet({
         </div>
 
         <p className="mt-5 text-xs leading-relaxed text-muted-soft">
-          담은 장소는 💾 저장을 눌러야 남아요.
+          담은 장소는 저장을 눌러야 남아요.
         </p>
       </div>
     </div>

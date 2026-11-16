@@ -23,6 +23,7 @@
 //   무대 자체는 `components/companion/GurumiStage.tsx` 가 그린다.
 //   🪟 2026-11-05 — 그 무대의 **하늘 면과 테두리는 걷어냈다**(오너 지시).
 //      해·구름·비만 공중에 떠 있고, 카드 안에 또 다른 상자가 생기지 않는다.
+import { Check, ShoppingBasket } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { WeatherCondition } from "@/types";
 import { POKE_LINES, pickLine, type CompanionMood, type CompanionView } from "@/modules/companion/mood";
@@ -177,7 +178,7 @@ export default function Companion({
       </div>
       {clearLabel && (
         <button type="button" onClick={clear} className="w-full rounded-full bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-brand-700 sm:w-auto">
-          ✓ {clearLabel}
+          <Check aria-hidden size={13} strokeWidth={2} className="mr-1 inline align-[-2px]" />{clearLabel}
         </button>
       )}
       {foodAvailable && (
@@ -190,7 +191,7 @@ export default function Companion({
         onClick={() => setBagOpen(true)}
         className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
       >
-        🧺 간식창고
+        <ShoppingBasket aria-hidden size={13} strokeWidth={1.75} className="mr-1 inline align-[-2px]" />간식창고
       </button>
       {bagOpen && <GurumiBagSheet bag={bag} onClose={() => setBagOpen(false)} />}
       {fed && <span className="shrink-0 text-xs font-semibold text-brand-700">{snackEmoji} 구르미 배부름</span>}

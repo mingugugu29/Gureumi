@@ -1,19 +1,28 @@
 "use client";
 
-// [날씨] 날짜별 날씨 배지. (W1)
+// [날씨] 날짜별 날씨 배지. (W1) — 2026-11-16 이모지 → lucide 라인 아이콘
+import {
+  CalendarClock,
+  Cloud,
+  CloudDrizzle,
+  CloudRain,
+  CloudSnow,
+  CloudSun,
+  Snowflake,
+  Sun,
+  Umbrella,
+  type LucideIcon,
+} from "lucide-react";
 import type { DayWeather, WeatherCondition } from "@/types";
 
-export const WEATHER_META: Record<
-  WeatherCondition,
-  { emoji: string; labelKo: string }
-> = {
-  clear: { emoji: "☀️", labelKo: "맑음" },
-  partly: { emoji: "⛅", labelKo: "구름많음" },
-  cloudy: { emoji: "☁️", labelKo: "흐림" },
-  rain: { emoji: "🌧️", labelKo: "비" },
-  shower: { emoji: "🌦️", labelKo: "소나기" },
-  sleet: { emoji: "🌨️", labelKo: "비/눈" },
-  snow: { emoji: "❄️", labelKo: "눈" },
+export const WEATHER_META: Record<WeatherCondition, { Icon: LucideIcon; labelKo: string }> = {
+  clear: { Icon: Sun, labelKo: "맑음" },
+  partly: { Icon: CloudSun, labelKo: "구름많음" },
+  cloudy: { Icon: Cloud, labelKo: "흐림" },
+  rain: { Icon: CloudRain, labelKo: "비" },
+  shower: { Icon: CloudDrizzle, labelKo: "소나기" },
+  sleet: { Icon: CloudSnow, labelKo: "비/눈" },
+  snow: { Icon: Snowflake, labelKo: "눈" },
 };
 
 export interface WeatherBadgeProps {
@@ -29,33 +38,38 @@ export default function WeatherBadge({ weather, compact }: WeatherBadgeProps) {
   if (!weather.available || !weather.condition) {
     if (compact) return null;
     return (
-      <span className="text-xs text-muted-soft" title="단기예보는 약 3일치만 제공돼요">
-        🗓️ 예보 아직 없음
+      <span
+        className="inline-flex items-center gap-1 text-xs text-muted-soft"
+        title="단기예보는 약 3일치만 제공돼요"
+      >
+        <CalendarClock aria-hidden size={13} strokeWidth={1.5} /> 예보 아직 없음
       </span>
     );
   }
 
-  const meta = WEATHER_META[weather.condition];
+  const { Icon, labelKo } = WEATHER_META[weather.condition];
 
   if (compact) {
     return (
-      <span title={meta.labelKo} aria-label={meta.labelKo}>
-        {meta.emoji}
+      <span title={labelKo} aria-label={labelKo} className="inline-flex">
+        <Icon aria-hidden size={14} strokeWidth={1.5} />
       </span>
     );
   }
 
   return (
     <span className="flex items-center gap-1.5 text-xs text-muted">
-      <span aria-hidden>{meta.emoji}</span>
-      <span className="font-medium text-ink-soft">{meta.labelKo}</span>
+      <Icon aria-hidden size={14} strokeWidth={1.5} />
+      <span className="font-medium text-ink-soft">{labelKo}</span>
       {weather.tempMin != null && weather.tempMax != null && (
-        <span>
+        <span className="tabular-nums">
           {weather.tempMin}° / {weather.tempMax}°
         </span>
       )}
       {weather.pop != null && weather.pop >= 30 && (
-        <span className="text-brand-700">☔ {weather.pop}%</span>
+        <span className="inline-flex items-center gap-0.5 tabular-nums text-brand-700">
+          <Umbrella aria-hidden size={12} strokeWidth={1.75} /> {weather.pop}%
+        </span>
       )}
     </span>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { BookOpen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Day } from "@/types";
 import {
@@ -114,7 +115,7 @@ export default function TravelJournal({ recordKey, days, selectedDayId, author, 
 
   return (
     <section className="glass-card mt-5 p-4">
-      <h2 className="text-base font-semibold text-ink">📖 여행 기록 · 이 브라우저에 저장</h2>
+      <h2 className="text-base font-semibold text-ink"><BookOpen aria-hidden size={16} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />여행 기록 · 이 브라우저에 저장</h2>
       <p className="mt-1 text-xs text-muted">일행 간 공유는 저장소 연결 후 사용할 수 있어요. 보기 전용 일행도 댓글을 남길 수 있어요.</p>
       {(problem ?? saveError) && <p role="alert" className="mt-2 text-xs text-amber-700">{problem ?? saveError}</p>}
       {selectedDayId && canWrite && loadedKey === storageKey && !problem && (

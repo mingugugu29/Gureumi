@@ -13,6 +13,7 @@
 //
 // 💰 사진은 **탭했을 때 1장만** 불러온다(기획서 §8-2 1번 — Place Photos 는 월 1,000장).
 //    시트를 열자마자 깔면 "탭했을 때"라는 규칙이 이름만 남는다.
+import { Camera, ExternalLink, ThumbsUp, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ActorRef, Stop, TripMember, TripRole } from "@/types";
 import { CATEGORY_MARKER } from "@/modules/map/markers";
@@ -167,7 +168,7 @@ export default function StopDetailSheet({
             aria-label="닫기"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-paper-soft"
           >
-            ✕
+            <X aria-hidden size={18} strokeWidth={1.75} />
           </button>
         </header>
 
@@ -180,7 +181,7 @@ export default function StopDetailSheet({
               onClick={() => setPhotoOpened(true)}
               className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-line bg-paper-soft px-4 py-5 text-sm font-medium text-muted transition hover:border-brand-300 hover:text-brand-700"
             >
-              <span aria-hidden>📷</span> 사진 보기
+              <Camera aria-hidden size={16} strokeWidth={1.75} /> 사진 보기
               {/* 왜 한 장인지 적어 둔다 — "한 장밖에 안 나오네"를 고장으로 읽지 않게. */}
               <span className="text-xs text-muted-soft">(1장)</span>
             </button>
@@ -321,7 +322,7 @@ export default function StopDetailSheet({
                   : "cursor-not-allowed opacity-60",
               ].join(" ")}
             >
-              👍 {voteCount(stop.voters)}
+              <ThumbsUp aria-hidden size={14} strokeWidth={1.75} className="mr-1 inline align-[-2px]" />{voteCount(stop.voters)}
             </button>
             {voterText && (
               <p className="min-w-0 truncate text-xs text-brand-700">
@@ -340,7 +341,7 @@ export default function StopDetailSheet({
               rel="noopener noreferrer"
               className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium text-brand-700 transition hover:border-brand-300"
             >
-              구글지도에서 열기 ↗
+              구글지도에서 열기 <ExternalLink aria-hidden size={12} strokeWidth={1.75} className="ml-0.5 inline align-[-1px]" />
             </a>
           )}
           {canDelete && (

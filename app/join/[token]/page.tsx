@@ -13,6 +13,7 @@
 //
 // 🔒 서버 컴포넌트다. 토큰은 **서버에서만** 해시·조회되고 브라우저로 내려가는 건
 //    판정 결과(제목·권한·거절 이유)뿐이다. 토큰 원문을 클라이언트 props 로 넘기지 않는다.
+import { Lock, Plane } from "lucide-react";
 import Link from "next/link";
 import {
   hashInviteToken,
@@ -86,7 +87,7 @@ export default async function JoinPage({
         {denial ? (
           <section className="rounded-2xl border border-line bg-surface p-6 text-center">
             <p className="text-3xl" aria-hidden>
-              🔒
+              <Lock aria-hidden size={28} strokeWidth={1.5} className="mx-auto" />
             </p>
             <h1 className="mt-3 text-lg font-bold text-ink">
               들어올 수 없는 링크예요
@@ -96,7 +97,7 @@ export default async function JoinPage({
         ) : (
           <section className="rounded-2xl border border-line bg-surface p-6">
             <p className="text-3xl" aria-hidden>
-              ✈️
+              <Plane aria-hidden size={28} strokeWidth={1.5} className="text-ink" />
             </p>
             <h1 className="mt-3 text-xl font-bold tracking-tightish text-ink">
               {verdict.trip?.title}

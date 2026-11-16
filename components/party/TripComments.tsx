@@ -6,6 +6,7 @@
 //   · 화면으로 돌아올 때(탭 전환·앱 복귀) · 보고 있는 동안 30초마다 · 내가 쓰거나 지운 직후.
 //   실시간(Supabase Realtime)은 브라우저가 DB 에 직접 붙어야 해서 RLS 를 열어야 한다(0004 주석).
 //   여행 코멘트는 몇 초 늦어도 괜찮은 대화라 그 문을 열 이유가 아직 없다.
+import { MessagesSquare } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { COMMENT_MAX, commentTimeLabel, type TripCommentView } from "@/modules/party/comments";
 import { DEFAULT_GURUMI, parseGurumiStyle } from "@/modules/companion/gurumiStyle";
@@ -117,7 +118,7 @@ export default function TripComments({ tripId }: TripCommentsProps) {
     <section aria-labelledby="trip-comments-title" className="glass-card mt-5 p-4">
       <div className="flex items-center justify-between gap-2">
         <h2 id="trip-comments-title" className="text-base font-semibold text-ink">
-          💬 일행 코멘트{comments.length > 0 ? ` ${comments.length}` : ""}
+          <MessagesSquare aria-hidden size={16} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />일행 코멘트{comments.length > 0 ? ` ${comments.length}` : ""}
         </h2>
         <button type="button" onClick={() => void load()} className="rounded-full border border-line px-3 py-1 text-xs text-muted transition hover:border-brand-300 hover:text-brand-700">
           새로고침

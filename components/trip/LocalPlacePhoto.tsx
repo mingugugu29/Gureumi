@@ -13,6 +13,7 @@
 //   - 화면에 띄운 objectURL 은 바뀌거나 시트가 닫힐 때 반드시 revoke 한다(메모리 누수 방지).
 //   - 비동기 작업이 끝났을 때 이미 다른 장소로 바뀌었거나 닫혔으면 화면을 건드리지 않는다.
 //   - 넣기·지우기는 **한 트랜잭션 안에서 읽고 고쳐 쓴다** — 다른 탭이 그사이 넣은 사진을 덮어쓰지 않는다.
+import { X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   LOCAL_ONLY_NOTICE,
@@ -329,7 +330,7 @@ export default function LocalPlacePhoto({ photoKey, canUpload }: { photoKey: str
                     aria-label={`사진 ${i + 1}번째 지우기`}
                     className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/55 text-xs text-white disabled:opacity-50"
                   >
-                    ✕
+                    <X aria-hidden size={18} strokeWidth={1.75} />
                   </button>
                 ))}
             </li>

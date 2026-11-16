@@ -7,17 +7,30 @@
 // 그때 바뀌는 건 "핸들러 안쪽"뿐이고, 아래 UI와 모듈 호출 구조는 그대로 간다.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type {
   ActorRef,
   Day,
+  LatLng,
   Stop,
   Trip,
   TripMember,
   TripRole,
   WeatherCondition,
 } from "@/types";
-import { moveStop, nextSortKey } from "@/modules/trip/reorder";
+import { moveStop, nextSortKey, sortStops } from "@/modules/trip/reorder";
+import { reindex } from "@/modules/trip/sortKey";
+import {
+  autoFillDay,
+  excludeFrom,
+  pickOne,
+  sampleCandidates,
+  stopFromRecommended,
+  type CandidatesByCategory,
+  type PickKind,
+} from "@/modules/trip/recommend";
+import RecommendSheet from "./RecommendSheet";
+import AutoFillBar from "./AutoFillBar";
 import { optimizeOrder } from "@/modules/trip/optimizeOrder";
 import {
   applyMeasuredLegs,
@@ -39,7 +52,6 @@ import {
   todayLocal,
 } from "@/modules/companion/mood";
 import { draftToQuery } from "@/modules/trip/draft";
-import { mockCandidates } from "@/modules/trip/mock";
 import { stopFromSearch } from "@/modules/trip/placeFromSearch";
 import {
   applySavedNotes,
@@ -77,7 +89,18 @@ import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
 import TidyBar from "./TidyBar";
 import TripTabBar from "./TripTabBar";
-import { Search, Sparkles } from "lucide-react";
+import CommunityFeed from "../community/CommunityFeed";
+import {
+  CloudOff,
+  Link2,
+  NotebookPen,
+  Pencil,
+  Plane,
+  Search,
+  Sparkles,
+  TriangleAlert,
+  Users,
+} from "lucide-react";
 import { DEFAULT_TRIP_TAB, parseTripTab, searchWithTab, TRIP_TABS, type TripTab } from "@/modules/trip/tripTab";
 import TripMap, { type TripMapGroup } from "./TripMap";
 import WeatherBadge from "./WeatherBadge";
@@ -216,6 +239,30 @@ export default function RouteEditor({
     | { dayId: string; kind: "already"; applied: Stop[] }
     | null
   >(null);
+  /**
+   * 추천 받기(v3-H). 시트를 연 Day · 찾는 중 · 시트 안 한 줄 안내 · Day 아래 한 줄 안내(샘플 후보 등).
+   */
+  const [recommendDayId, setRecommendDayId] = useState<string | null>(null);
+  const [recBusy, setRecBusy] = useState(false);
+  const [recNotice, setRecNotice] = useState<string | null>(null);
+  const [recInfo, setRecInfo] = useState<{ dayId: string; text: string } | null>(null);
+  /** 루트 추천 결과 안내 + 되돌리기 1회 — tidy 와 같은 방식(그 Day 배열이 그대로일 때만 되돌린다). */
+  const [fill, setFill] = useState<{
+    dayId: string;
+    prev: Stop[];
+    applied: Stop[];
+    count: number;
+    missing: number;
+    sampleReason: string | null;
+  } | null>(null);
+  /**
+   * 주변 검색 결과 캐시 — 같은 동네(약 100m 격자)면 다시 부르지 않는다. "다른 곳 하나 더"가 공짜가 된다.
+   * 샘플(검색 실패)은 넣지 않는다 — 잠깐 실패한 것이 이 화면 내내 샘플로 굳으면 안 된다.
+   */
+  const candidateCache = useRef(new Map<string, CandidatesByCategory>());
+  /** await 뒤에는 화면 값이 바뀌었을 수 있다 → 최신 trip 은 여기서 읽는다. */
+  const tripRef = useRef(trip);
+  tripRef.current = trip;
   /**
    * 초대 시트가 열려 있는지. (V5-b)
    * 시트를 **열 때만** 마운트한다 — 마운트되는 순간 목록을 불러오므로,
@@ -452,6 +499,142 @@ export default function RouteEditor({
     setTidy(null);
   }
 
+  /**
+   * 주변 후보(밥·카페·놀거리) 불러오기 — `/api/places/nearby` 한 번 = Google 3콜(분류별), 캐시 적중이면 0.
+   * 키가 없거나(503) 실패하면 **샘플 후보**로 돌린다(오류 대신 빈 상태 원칙) — 화면에 이유를 적는다.
+   * maxResults 는 늘 20: 서버 캐시 키에 maxResults 가 없어서, 들쭉날쭉하면 적게 받은 결과가 캐시된다(Codex 0-4).
+   */
+  async function loadCandidates(
+    center: LatLng,
+  ): Promise<{ cands: CandidatesByCategory; sampleReason: string | null }> {
+    const key = `${center.lat.toFixed(3)},${center.lng.toFixed(3)}`;
+    const hit = candidateCache.current.get(key);
+    if (hit) return { cands: hit, sampleReason: null };
+    try {
+      const res = await fetch("/api/places/nearby", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ center, radiusM: 2000, maxResults: 20 }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { places?: Partial<CandidatesByCategory> };
+        const cands: CandidatesByCategory = {
+          restaurant: data.places?.restaurant ?? [],
+          cafe: data.places?.cafe ?? [],
+          activity: data.places?.activity ?? [],
+        };
+        candidateCache.current.set(key, cands);
+        return { cands, sampleReason: null };
+      }
+      return {
+        cands: sampleCandidates(center),
+        sampleReason:
+          res.status === 503
+            ? "장소 검색 키가 없어 샘플 후보예요"
+            : res.status === 429
+              ? "요청이 많아 잠시 샘플 후보예요"
+              : "장소 검색이 안 돼 샘플 후보예요",
+      };
+    } catch {
+      return { cands: sampleCandidates(center), sampleReason: "연결이 안 돼 샘플 후보예요" };
+    }
+  }
+
+  /** 🍚/☕/🎡/🎲 — 한 곳을 골라 그 Day 맨 뒤에 담는다. 기준은 그 Day 마지막 장소, 없으면 숙소. */
+  async function handlePick(dayId: string, kind: PickKind) {
+    if (!can(role, "stop:add") || recBusy) return;
+    const day = tripRef.current.days.find((d) => d.id === dayId);
+    if (!day) return;
+    const from = sortStops([...day.stops]).at(-1)?.place.location ?? tripRef.current.base;
+    if (!from) {
+      setRecNotice("기준 위치(숙소)가 없어 추천할 수 없어요");
+      return;
+    }
+    setRecBusy(true);
+    setRecNotice(null);
+    try {
+      const { cands, sampleReason } = await loadCandidates(from);
+      const latest = tripRef.current.days.find((d) => d.id === dayId);
+      if (!latest) return;
+      const pick = pickOne(cands, kind, from, excludeFrom(latest.stops));
+      if (!pick) {
+        setRecNotice(
+          kind === "random" ? "근처에 더 고를 후보가 없어요" : "근처에 더 고를 후보가 없어요 — 다른 분류를 골라 보세요",
+        );
+        return;
+      }
+      updateStops(dayId, [
+        ...latest.stops,
+        stopFromRecommended({ dayId, sortKey: nextSortKey(latest.stops), place: pick.place, addedBy: me }),
+      ]);
+      setAddedAt(Date.now());
+      setRecInfo(sampleReason ? { dayId, text: sampleReason } : null);
+      setRecommendDayId(null);
+    } finally {
+      setRecBusy(false);
+    }
+  }
+
+  /**
+   * 이 Day 루트 추천 — 숙소 근처에서 밥·놀거리·카페·놀거리·밥을 가까운 곳끼리 이어 채운다.
+   * 장소가 있던 Day 는 **바꾼다**(시트에서 한 번 물은 뒤) → 지우는 일이라 주최자만(stop:delete).
+   */
+  async function handleAutoFill(dayId: string) {
+    if (!can(role, "stop:add") || recBusy) return;
+    const day = tripRef.current.days.find((d) => d.id === dayId);
+    if (!day) return;
+    if (day.stops.length > 0 && !can(role, "stop:delete")) {
+      setRecNotice("담긴 장소를 바꾸는 건 주최자만 할 수 있어요");
+      return;
+    }
+    const start = tripRef.current.base ?? sortStops([...day.stops])[0]?.place.location;
+    if (!start) {
+      setRecNotice("기준 위치(숙소)가 없어 추천할 수 없어요");
+      return;
+    }
+    setRecBusy(true);
+    setRecNotice(null);
+    try {
+      const { cands, sampleReason } = await loadCandidates(start);
+      const current = tripRef.current;
+      const latest = current.days.find((d) => d.id === dayId);
+      if (!latest) return;
+      // 다른 Day 에 이미 있는 곳은 빼고 채운다 — 같은 곳을 이틀 가지 않게
+      const others = current.days.filter((d) => d.id !== dayId).flatMap((d) => d.stops);
+      const result = autoFillDay(cands, start, excludeFrom(others));
+      if (result.picks.length === 0) {
+        setRecNotice("근처에 추천할 장소를 찾지 못했어요");
+        return;
+      }
+      const keys = reindex(result.picks.length);
+      const next = result.picks.map((p, i) =>
+        stopFromRecommended({ dayId, sortKey: keys[i], place: p.place, addedBy: me }),
+      );
+      updateStops(dayId, next);
+      setFill({
+        dayId,
+        prev: latest.stops,
+        applied: next,
+        count: next.length,
+        missing: result.missing,
+        sampleReason,
+      });
+      setRecInfo(null);
+      setAddedAt(Date.now());
+      setRecommendDayId(null);
+    } finally {
+      setRecBusy(false);
+    }
+  }
+
+  /** 루트 추천 직후 그대로일 때만 원래 장소로 돌린다. */
+  function handleUndoFill() {
+    if (!fill || !can(role, "stop:add")) return;
+    const day = trip.days.find((d) => d.id === fill.dayId);
+    if (day && day.stops === fill.applied) updateStops(fill.dayId, fill.prev);
+    setFill(null);
+  }
+
   function handleVote(dayId: string, stopId: string) {
     if (!can(role, "stop:vote")) return;
     const day = trip.days.find((d) => d.id === dayId);
@@ -528,25 +711,6 @@ export default function RouteEditor({
       })()
     : null;
 
-  /** 목업 후보를 맨 뒤에 담는다. V4에서 추천/검색 시트로 교체. */
-  function handleAddMock(dayId: string) {
-    if (!can(role, "stop:add")) return;
-    const day = trip.days.find((d) => d.id === dayId);
-    if (!day) return;
-    const [candidate] = mockCandidates(
-      day.id,
-      day.stops.length,
-      trip.base,
-      me ?? undefined,
-    );
-    if (!candidate) return;
-    updateStops(dayId, [
-      ...day.stops,
-      { ...candidate, dayId: day.id, sortKey: nextSortKey(day.stops) },
-    ]);
-    setAddedAt(Date.now());
-  }
-
   /** 직접 검색으로 고른 장소를 맨 뒤에 담는다. (V5-d) */
   function handleAddSearched(dayId: string, selection: PlaceSelection) {
     if (!can(role, "stop:add")) return;
@@ -599,6 +763,7 @@ export default function RouteEditor({
   function handleSaved(result: SaveResponse) {
     // 저장 뒤 되돌리면 "저장 전 상태"가 다시 만들어진다 — 되돌리기는 저장 전까지만.
     setTidy(null);
+    setFill(null);
     setTrip((current) => applyIdMap(current, result));
     setDetailStopId((id) => (id ? (result.stopIds[id] ?? id) : id));
     setHighlightedStopId((id) => (id ? (result.stopIds[id] ?? id) : id));
@@ -629,7 +794,7 @@ export default function RouteEditor({
           <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
             <div className="hidden lg:block">
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
-                ✈️ 함께 짜는 여행 루트
+                <Plane aria-hidden size={12} strokeWidth={1.75} /> 함께 짜는 여행 루트
               </span>
               <h1 className="mt-2 text-2xl font-bold tracking-tightish text-ink sm:text-3xl">
                 {trip.title}
@@ -644,16 +809,16 @@ export default function RouteEditor({
                   <Link
                     href={`/trip/new?${editQuery}`}
                     onClick={() => markDirection("back")}
-                    className="rounded-full border border-line px-2.5 py-0.5 text-xs text-muted transition hover:border-brand-300 hover:text-brand-700"
+                    className="btn-glass px-2.5 py-0.5 text-xs text-muted"
                   >
-                    ✏️ 여행지·날짜 수정
+                    <Pencil aria-hidden size={12} strokeWidth={1.75} /> 여행지·날짜 수정
                   </Link>
                 )}
               </p>
             </div>
             {/* 💾 저장은 모든 탭 공통 — 어느 화면에서 고쳤든 여기서 저장한다. (v3-G)
                 일행·초대 버튼은 👥 일행 탭으로 옮겼다. */}
-            <div className="flex w-full items-start gap-2 sm:w-auto">
+            <div className="ml-auto flex items-start gap-2">
               <SaveTripControl
                 trip={trip}
                 recordKey={recordKey}
@@ -730,13 +895,16 @@ export default function RouteEditor({
                   <WeatherBadge weather={weather.byDate.get(visibleDays[0].date)} />
                 )}
                 {!showingAll && visibleDays[0]?.memo && (
-                  <span className="text-muted-soft">📝 {visibleDays[0].memo}</span>
+                  <span className="inline-flex items-center gap-1 text-muted-soft">
+                    <NotebookPen aria-hidden size={14} strokeWidth={1.5} /> {visibleDays[0].memo}
+                  </span>
                 )}
               </div>
 
               {weather.problem && (
                 <p className="mt-2 text-xs text-muted-soft">
-                  🌤️ 날씨를 불러오지 못했어요 —{" "}
+                  <CloudOff aria-hidden size={12} strokeWidth={1.75} className="mr-1 inline" />
+                  날씨를 불러오지 못했어요 —{" "}
                   <span className="text-muted">{weather.problem}</span>
                 </p>
               )}
@@ -802,6 +970,16 @@ export default function RouteEditor({
                       />
                     )}
 
+                    {/* 루트 추천 결과 — 그 뒤 이 Day 를 또 고쳤으면 숨긴다(TidyBar 와 같은 규칙) */}
+                    {fill?.dayId === day.id && day.stops === fill.applied && (
+                      <AutoFillBar
+                        count={fill.count}
+                        missing={fill.missing}
+                        sampleReason={fill.sampleReason}
+                        onUndo={handleUndoFill}
+                      />
+                    )}
+
                     <StopList
                       stops={day.stops}
                       legs={legsByDay.get(day.id) ?? []}
@@ -824,7 +1002,10 @@ export default function RouteEditor({
                       <div className="mt-3 flex flex-wrap gap-2">
                         <button
                           type="button"
-                          onClick={() => handleAddMock(day.id)}
+                          onClick={() => {
+                            setRecNotice(null);
+                            setRecommendDayId(day.id);
+                          }}
                           className="btn-solid flex-1 px-4 py-3 text-sm"
                         >
                           <Sparkles aria-hidden size={16} strokeWidth={1.75} />
@@ -842,6 +1023,11 @@ export default function RouteEditor({
                     ) : (
                       <p className="mt-3 rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted-soft">
                         {denialReason(role, "stop:add")}
+                      </p>
+                    )}
+                    {recInfo?.dayId === day.id && (
+                      <p role="status" className="mt-2 text-center text-xs text-muted">
+                        {recInfo.text} — 실제 가게가 아니에요
                       </p>
                     )}
                   </section>
@@ -862,7 +1048,8 @@ export default function RouteEditor({
 
               {!saved && (
                 <p className="mt-6 text-center text-xs text-muted-soft">
-                  ⚠️ 저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다.
+                  <TriangleAlert aria-hidden size={12} strokeWidth={1.75} className="mr-1 inline" />
+                  저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다.
                 </p>
               )}
             </>
@@ -918,8 +1105,9 @@ export default function RouteEditor({
                     onClick={() => setMembersOpen(true)}
                     className="glass-card px-4 py-4 text-left transition active:scale-[0.99]"
                   >
-                    <span className="block text-sm font-semibold text-ink">
-                      👥 일행{members.length > 0 ? ` ${members.length}명` : ""}
+                    <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                      <Users aria-hidden size={16} strokeWidth={1.75} />
+                      일행{members.length > 0 ? ` ${members.length}명` : ""}
                     </span>
                     <span className="mt-0.5 block text-xs text-muted">
                       같이 짜는 사람을 보고, 내 구르미를 꾸며요
@@ -932,7 +1120,9 @@ export default function RouteEditor({
                       onClick={() => setInviteOpen(true)}
                       className="glass-card px-4 py-4 text-left transition active:scale-[0.99]"
                     >
-                      <span className="block text-sm font-semibold text-ink">🔗 일행 초대</span>
+                      <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                        <Link2 aria-hidden size={16} strokeWidth={1.75} /> 일행 초대
+                      </span>
                       <span className="mt-0.5 block text-xs text-muted">
                         링크를 보내 같이 짤 사람을 불러요
                       </span>
@@ -941,7 +1131,7 @@ export default function RouteEditor({
                 </div>
               ) : (
                 <p className="mt-5 rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted-soft">
-                  여행을 💾 저장하면 일행을 초대할 수 있어요.
+                  여행을 저장하면 일행을 초대할 수 있어요.
                 </p>
               )}
           </div>
@@ -949,19 +1139,8 @@ export default function RouteEditor({
           {/* ───────── 🌐 커뮤니티 ─────────
               자리만 먼저 만들어 둔다(2026-11-16 오너). 올리기·둘러보기는 단계 F 에서 채운다 —
               그 전에 "아무것도 없음"이 고장처럼 보이지 않게 무엇이 올지 적어 둔다. */}
-          {tab === "community" && (
-            <section className="glass-card mt-6 px-5 py-8 text-center">
-              <p className="text-base font-semibold text-ink">커뮤니티 준비 중이에요</p>
-              <p className="mt-2 text-sm text-muted">
-                다른 사람들의 여행 루트와 기록을 둘러보고,
-                <br />
-                마음에 드는 루트를 내 여행으로 가져올 수 있게 돼요.
-              </p>
-              <p className="mt-3 text-xs text-muted-soft">
-                내 여행도 루트와 기록 글을 골라 올릴 수 있어요(사진은 나중에).
-              </p>
-            </section>
-          )}
+          {/* 2026-11-16 오너: 예시 데이터를 넣어 화면 모양부터. 진짜 올리기·가져오기는 단계 F. */}
+          {tab === "community" && <CommunityFeed />}
 
           {/* 화면 읽기 프로그램에 "지금 어느 화면인지" 알린다 — 탭을 바꾸면 맨 위로만 올라가고
               포커스는 탭바에 남으므로, 바뀐 걸 소리로도 알려 준다(Codex G 권장). */}
@@ -1034,6 +1213,22 @@ export default function RouteEditor({
           onClose={() => setDetailStopId(null)}
         />
       )}
+
+      {/* 추천 받기 시트도 셸 밖. 권한은 여기서도 한 번 더 본다. (v3-H) */}
+      {recommendDayId && can(role, "stop:add") && (() => {
+        const d = trip.days.find((x) => x.id === recommendDayId);
+        return d ? (
+          <RecommendSheet
+            dayIndex={d.dayIndex}
+            stopCount={d.stops.length}
+            busy={recBusy}
+            notice={recNotice}
+            onPick={(kind) => void handlePick(d.id, kind)}
+            onAutoFill={() => void handleAutoFill(d.id)}
+            onClose={() => setRecommendDayId(null)}
+          />
+        ) : null;
+      })()}
 
       {/* 검색 시트도 같은 이유로 셸 밖이다. 권한은 여기서도 한 번 더 본다. */}
       {searchDayId && can(role, "stop:add") && (

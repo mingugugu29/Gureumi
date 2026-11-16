@@ -7,6 +7,7 @@
 //   "복사 버튼 하나 더 있는 줄"로 섞어 두면 누군가 목록 안으로 합치려 한다.
 //
 // 🔒 주소는 서버가 아니라 **브라우저가 자기 origin 으로** 조립한다(라우트 주석 ③).
+import { Link2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { inviteUrl } from "@/modules/party/invite";
 
@@ -48,7 +49,7 @@ export default function InviteLinkReveal({
   return (
     <section className="mt-4 rounded-2xl border border-brand-200 bg-brand-50 p-4">
       <h3 className="text-sm font-bold text-brand-700">
-        🔗 링크가 만들어졌어요 — {roleLabel}
+        <Link2 aria-hidden size={14} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />링크가 만들어졌어요 — {roleLabel}
       </h3>
       <p className="mt-1 text-xs text-brand-700/80">
         이 주소는 <strong>지금만 보여요.</strong> 창을 닫으면 다시 볼 수 없어요
@@ -72,7 +73,7 @@ export default function InviteLinkReveal({
           disabled={!url}
           className="flex-1 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-paper transition hover:bg-brand-600 disabled:opacity-50"
         >
-          {copied ? "✅ 복사됐어요" : "주소 복사"}
+          {copied ? "복사됐어요" : "주소 복사"}
         </button>
         <button
           type="button"

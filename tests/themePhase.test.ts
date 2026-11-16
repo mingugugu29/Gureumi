@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parsePref, resolveTheme, SEOUL, themePhaseAt } from "@/modules/theme/phase";
+import { parsePref, resolveTheme, themePhaseAt } from "@/modules/theme/phase";
 
 const KST = -540;
 /** 2026-11-16 한국 시각 hh:mm → epoch ms. 서울 일출 약 07:13, 일몰 약 17:20. */
 const at = (hh: number, mm = 0) => Date.UTC(2026, 10, 16, hh - 9, mm);
-const phase = (hh: number, mm = 0) => themePhaseAt(at(hh, mm), SEOUL.lat, SEOUL.lng, KST);
+const phase = (hh: number, mm = 0) => themePhaseAt(at(hh, mm), KST);
 
 describe("themePhaseAt (서울, 2026-11-16)", () => {
   it("새벽은 밤", () => {
@@ -29,9 +29,18 @@ describe("themePhaseAt (서울, 2026-11-16)", () => {
   });
   it("여름엔 해가 길다 — 6월 19시는 아직 낮이 아니면 일몰 근처", () => {
     const june7pm = Date.UTC(2026, 5, 21, 19 - 9, 0);
-    expect(themePhaseAt(june7pm, SEOUL.lat, SEOUL.lng, KST)).toBe("sunset");
+    expect(themePhaseAt(june7pm, KST)).toBe("sunset");
     const june6am = Date.UTC(2026, 5, 21, 6 - 9, 0);
-    expect(themePhaseAt(june6am, SEOUL.lat, SEOUL.lng, KST)).toBe("sunrise");
+    expect(themePhaseAt(june6am, KST)).toBe("sunrise");
+  });
+});
+
+describe("다른 시간대", () => {
+  it("파리(UTC+1, 겨울) 정오는 낮, 자정은 밤 — 서울 좌표를 섞지 않는다", () => {
+    const noonParis = Date.UTC(2026, 10, 16, 11, 0);
+    const midnightParis = Date.UTC(2026, 10, 16, 23, 0);
+    expect(themePhaseAt(noonParis, -60)).toBe("day");
+    expect(themePhaseAt(midnightParis, -60)).toBe("night");
   });
 });
 

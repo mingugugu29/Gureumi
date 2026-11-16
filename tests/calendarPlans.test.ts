@@ -5,6 +5,7 @@ import {
   DRAFT_PLANS_KEY,
   isValidTime,
   readDraftPlans,
+  sanitizePlan,
   saveDraftPlans,
   sortPlans,
   suggestNextTime,
@@ -69,6 +70,8 @@ const sel = (name: string, lng = 127.15): PlaceSelection => ({
 });
 const plan = (id: string, date: string, time: string, name: string): DraftPlan => ({ id, date, time, place: sel(name) });
 
+const BASE = { lat: 35.81, lng: 127.15 };
+
 function memStorage() {
   const m = new Map<string, string>();
   return {
@@ -102,22 +105,38 @@ describe("draftPlans", () => {
     expect(suggestNextTime([plan("a", "2026-11-16", "20:00", "A")], "2026-11-16")).toBe("21:00");
   });
 
-  it("저장·읽기: 기간이 같을 때만, 기간 밖 계획은 버린다", () => {
+  it("저장·읽기: 기간·여행지가 같을 때만, 기간 밖 계획은 버린다", () => {
     const s = memStorage();
-    saveDraftPlans(s, "2026-11-16", "2026-11-17", [
+    saveDraftPlans(s, "2026-11-16", "2026-11-17", BASE, [
       plan("a", "2026-11-16", "10:00", "A"),
       plan("z", "2026-11-20", "10:00", "Z"),
     ]);
-    expect(readDraftPlans(s, "2026-11-16", "2026-11-17").map((p) => p.id)).toEqual(["a"]);
-    expect(readDraftPlans(s, "2026-11-16", "2026-11-18")).toEqual([]);
+    expect(readDraftPlans(s, "2026-11-16", "2026-11-17", BASE).map((p) => p.id)).toEqual(["a"]);
+    expect(readDraftPlans(s, "2026-11-16", "2026-11-18", BASE)).toEqual([]);
+    // 같은 기간이라도 다른 여행지(다른 초안)면 섞지 않는다
+    expect(readDraftPlans(s, "2026-11-16", "2026-11-17", { lat: 37.5, lng: 127 })).toEqual([]);
   });
 
   it("계획이 없으면 저장값을 지운다, 깨진 값은 빈 배열", () => {
     const s = memStorage();
     s.setItem(DRAFT_PLANS_KEY, "{not json");
-    expect(readDraftPlans(s, "2026-11-16", "2026-11-17")).toEqual([]);
-    saveDraftPlans(s, "2026-11-16", "2026-11-17", []);
+    expect(readDraftPlans(s, "2026-11-16", "2026-11-17", BASE)).toEqual([]);
+    saveDraftPlans(s, "2026-11-16", "2026-11-17", BASE, []);
     expect(s.m.has(DRAFT_PLANS_KEY)).toBe(false);
+  });
+
+  it("변조된 값은 버리고 알려진 칸만 남긴다", () => {
+    const good = plan("a", "2026-11-16", "10:00", "A");
+    expect(sanitizePlan({ ...good, place: { ...good.place, location: { lat: NaN, lng: 127 } } })).toBeNull();
+    expect(sanitizePlan({ ...good, place: { ...good.place, location: { lat: 91, lng: 127 } } })).toBeNull();
+    expect(sanitizePlan({ ...good, time: "25:00" })).toBeNull();
+    expect(sanitizePlan({ ...good, date: "2026/11/16" })).toBeNull();
+    expect(sanitizePlan({ ...good, place: { location: good.place.location } })).toBeNull(); // 이름·주소 없음
+    expect(sanitizePlan({ ...good, place: { ...good.place, types: [1, 2] } })?.place.types).toBeUndefined();
+    const extra = sanitizePlan({ ...good, evil: "x", place: { ...good.place, evil: "y" } }) as unknown as Record<string, unknown>;
+    expect(extra.evil).toBeUndefined();
+    expect((extra.place as Record<string, unknown>).evil).toBeUndefined();
+    expect(sanitizePlan(null)).toBeNull();
   });
 
   it("빈 Day 에 시간 순으로 담고 시각을 붙인다", () => {

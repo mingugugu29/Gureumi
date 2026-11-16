@@ -10,6 +10,10 @@
 .glass-autocomplete {
   color-scheme: light;
   display: block;
+  /* 펼쳐진 추천 목록이 아래 내용(달력 칸·버튼) 위로 올라오게 — 그 칸들도 relative 라 z 없이 그리면 목록을 덮는다
+     (2026-11-16 미리보기 QA: 달력의 선택된 날짜 동그라미가 목록 위에 그려졌다) */
+  position: relative;
+  z-index: 30;
   min-height: 3rem;
   border-radius: 9999px;
   background-color: rgb(var(--glass-bg) / var(--glass-alpha-strong));

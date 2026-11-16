@@ -6,7 +6,7 @@
 //   **이 탭의 sessionStorage** 에 둔다. 새로고침해도 다시 담기고(초안 편집기는 새로고침하면 처음 상태라서),
 //   탭을 닫으면 사라진다. 다른 여행과 섞이지 않게 기간(start·end)이 같을 때만 쓴다.
 // 순수함수 + 저장소는 주입(테스트에서 가짜 저장소).
-import type { ActorRef, Trip } from "@/types";
+import type { ActorRef, LatLng, Trip } from "@/types";
 import type { PlaceSelection } from "@/modules/location/geocode";
 import { stopFromSearch } from "./placeFromSearch";
 import { reindex } from "./sortKey";
@@ -48,22 +48,83 @@ export function suggestNextTime(plans: readonly DraftPlan[], date: string): stri
   return `${String(next).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
 }
 
+/** 어느 초안의 계획인지 — 기간만으로는 같은 날짜의 다른 여행과 섞인다(Codex 검증). 여행지 좌표까지 맞춘다. */
+export function draftIdentity(start: string, end: string, base: LatLng | null): string {
+  return `${start}~${end}@${base ? `${base.lat.toFixed(5)},${base.lng.toFixed(5)}` : "-"}`;
+}
+
 interface Stored {
-  start: string;
-  end: string;
+  owner: string;
   plans: DraftPlan[];
 }
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-export function saveDraftPlans(storage: StorageLike, start: string, end: string, plans: readonly DraftPlan[]): void {
-  const kept = plans.filter((p) => p.date >= start && p.date <= end).slice(0, MAX_DRAFT_PLANS);
-  if (kept.length === 0) storage.removeItem(DRAFT_PLANS_KEY);
-  else storage.setItem(DRAFT_PLANS_KEY, JSON.stringify({ start, end, plans: kept } satisfies Stored));
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const str = (v: unknown, max: number): string | undefined =>
+  typeof v === "string" && v.length <= max ? v : undefined;
+
+/**
+ * 저장소에서 읽은 값 하나를 계획으로 — 아니면 null.
+ * 저장소는 누구나 고칠 수 있는 곳이라 **모양·범위를 다 본다**(NaN·범위 밖 좌표, 지나치게 긴 글, 이상한 types).
+ * 알려진 칸만 새로 만들어 돌려준다 — 덤으로 붙은 칸이 Stop 으로 흘러가지 않게.
+ */
+export function sanitizePlan(v: unknown): DraftPlan | null {
+  if (!v || typeof v !== "object") return null;
+  const p = v as Record<string, unknown>;
+  const place = p.place as Record<string, unknown> | undefined;
+  const loc = place?.location as Record<string, unknown> | undefined;
+  const lat = loc?.lat;
+  const lng = loc?.lng;
+  if (typeof p.id !== "string" || p.id.length > 100) return null;
+  if (typeof p.date !== "string" || !DATE_RE.test(p.date)) return null;
+  if (typeof p.time !== "string" || !isValidTime(p.time)) return null;
+  if (typeof lat !== "number" || !Number.isFinite(lat) || lat < -90 || lat > 90) return null;
+  if (typeof lng !== "number" || !Number.isFinite(lng) || lng < -180 || lng > 180) return null;
+  const formattedAddress = str(place?.formattedAddress, 300) ?? "";
+  const displayName = str(place?.displayName, 200);
+  if (!formattedAddress && !displayName) return null;
+  const types = Array.isArray(place?.types) && place.types.every((t) => typeof t === "string" && t.length <= 60)
+    ? (place.types as string[]).slice(0, 20)
+    : undefined;
+  return {
+    id: p.id,
+    date: p.date,
+    time: p.time,
+    place: {
+      location: { lat, lng },
+      formattedAddress,
+      ...(displayName ? { displayName } : {}),
+      ...(str(place?.placeId, 300) ? { placeId: str(place?.placeId, 300) } : {}),
+      ...(types ? { types } : {}),
+      ...(str(place?.primaryType, 60) ? { primaryType: str(place?.primaryType, 60) } : {}),
+    },
+  };
 }
 
-/** 기간이 같을 때만 돌려준다. 모양이 이상하면 빈 배열(깨진 저장값으로 화면이 죽지 않게). */
-export function readDraftPlans(storage: StorageLike, start: string, end: string): DraftPlan[] {
+export function saveDraftPlans(
+  storage: StorageLike,
+  start: string,
+  end: string,
+  base: LatLng | null,
+  plans: readonly DraftPlan[],
+): void {
+  const kept = plans.filter((p) => p.date >= start && p.date <= end).slice(0, MAX_DRAFT_PLANS);
+  if (kept.length === 0) storage.removeItem(DRAFT_PLANS_KEY);
+  else
+    storage.setItem(
+      DRAFT_PLANS_KEY,
+      JSON.stringify({ owner: draftIdentity(start, end, base), plans: kept } satisfies Stored),
+    );
+}
+
+/** 같은 초안(기간 + 여행지)일 때만 돌려준다. 이상한 값은 버린다(깨진 저장값으로 화면이 죽지 않게). */
+export function readDraftPlans(
+  storage: StorageLike,
+  start: string,
+  end: string,
+  base: LatLng | null,
+): DraftPlan[] {
   let raw: string | null;
   try {
     raw = storage.getItem(DRAFT_PLANS_KEY);
@@ -73,18 +134,11 @@ export function readDraftPlans(storage: StorageLike, start: string, end: string)
   if (!raw) return [];
   try {
     const v = JSON.parse(raw) as Partial<Stored>;
-    if (v.start !== start || v.end !== end || !Array.isArray(v.plans)) return [];
-    return v.plans.filter(
-      (p): p is DraftPlan =>
-        typeof p?.id === "string" &&
-        typeof p.date === "string" &&
-        p.date >= start &&
-        p.date <= end &&
-        typeof p.time === "string" &&
-        isValidTime(p.time) &&
-        typeof p.place?.location?.lat === "number" &&
-        typeof p.place?.location?.lng === "number",
-    );
+    if (v.owner !== draftIdentity(start, end, base) || !Array.isArray(v.plans)) return [];
+    return v.plans
+      .slice(0, MAX_DRAFT_PLANS)
+      .map(sanitizePlan)
+      .filter((p): p is DraftPlan => p !== null && p.date >= start && p.date <= end);
   } catch {
     return [];
   }

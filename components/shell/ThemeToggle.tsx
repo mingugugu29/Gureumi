@@ -11,7 +11,6 @@ import {
   parsePref,
   PHASE_LABEL,
   resolveTheme,
-  SEOUL,
   THEME_PREF_KEY,
   themePhaseAt,
   type ThemePhase,
@@ -27,7 +26,7 @@ const OPTIONS: { pref: ThemePref; label: string; hint: string; Icon: LucideIcon 
 ];
 
 function currentPhase(): ThemePhase {
-  return themePhaseAt(Date.now(), SEOUL.lat, SEOUL.lng, new Date().getTimezoneOffset());
+  return themePhaseAt(Date.now(), new Date().getTimezoneOffset());
 }
 
 function apply(pref: ThemePref): ThemePhase {

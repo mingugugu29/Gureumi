@@ -80,7 +80,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
     setToday(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
     try {
       // 고치러 들어왔으면 적어 둔 계획을 불러오고, 새로 만들면 지난 초안의 계획을 지운다(다른 여행에 섞이지 않게)
-      if (initialDraft) setPlans(readDraftPlans(sessionStorage, initialDraft.startDate, initialDraft.endDate));
+      if (initialDraft) setPlans(readDraftPlans(sessionStorage, initialDraft.startDate, initialDraft.endDate, initialDraft.base));
       else sessionStorage.removeItem(DRAFT_PLANS_KEY);
     } catch {
       /* 저장소를 못 쓰는 브라우저 — 계획 넘기기만 안 된다 */
@@ -128,7 +128,7 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
     // 편집기는 흐름상 다음 칸이다 — 오른쪽에서 들어오게 방향을 남긴다.
     markDirection("forward");
     try {
-      saveDraftPlans(sessionStorage, draft.startDate, draft.endDate, plans);
+      saveDraftPlans(sessionStorage, draft.startDate, draft.endDate, draft.base, plans);
     } catch {
       /* 저장소를 못 쓰면 계획 없이 넘어간다 */
     }

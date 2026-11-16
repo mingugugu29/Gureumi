@@ -9,6 +9,7 @@
 import { z } from "zod";
 import type { ActorRef, Category, Day, Place, Stop, Trip, TripRole } from "@/types";
 import { MAX_TRIP_DAYS } from "./schedule";
+import { decodeNote, encodeNote } from "./visitTime";
 
 export const TITLE_MAX = 100;
 export const STOPS_PER_DAY_MAX = 50;
@@ -113,7 +114,8 @@ export function tripToPayload(trip: Trip): SavePayload {
         status: stop.status,
         source: stop.source,
         moodScore: stop.moodScore,
-        note: stop.note,
+        // 들를 시각은 DB 칸이 생기기 전까지 메모 앞 표식으로 함께 저장한다(modules/trip/visitTime.ts)
+        note: encodeNote(stop.note, stop.visitTime),
         addedBy: stop.addedBy,
         voters: stop.voters,
         display: displayOf(stop.place),
@@ -216,7 +218,8 @@ export function loadedToTrip(raw: unknown): { trip: Trip; loaded: LoadedTrip } {
         status: s.status,
         source: s.source,
         moodScore: s.moodScore,
-        note: s.note,
+        // 메모 앞 시각 표식을 떼어 visitTime 으로(저장 쪽 encodeNote 의 짝)
+        ...decodeNote(s.note),
         addedBy: s.addedBy as ActorRef | null,
         voters: s.voters,
       };

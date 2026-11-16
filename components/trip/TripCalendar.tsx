@@ -63,6 +63,26 @@ export default function TripCalendar({ range, onRangeChange, onOpenDay, planCoun
         </button>
       </div>
 
+      {/* 안내는 달력 **위**에 — 폰에서는 아래쪽이 따라붙는 "다음" 버튼 띠에 가린다(2026-11-16 좁은 화면 QA) */}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted">
+        <span aria-live="polite">
+          {!range.start
+            ? "출발하는 날을 눌러 주세요"
+            : !range.end
+              ? "돌아오는 날을 눌러 주세요 (같은 날이면 당일치기)"
+              : "날짜를 누르면 그날 시간·장소를 적을 수 있어요"}
+        </span>
+        {range.start && (
+          <button
+            type="button"
+            onClick={() => onRangeChange({ start: "", end: "" })}
+            className="inline-flex shrink-0 items-center gap-1 font-medium text-muted hover:text-ink"
+          >
+            <RotateCcw aria-hidden size={12} strokeWidth={1.75} /> 기간 다시 고르기
+          </button>
+        )}
+      </div>
+
       <div role="grid" aria-label="여행 날짜 달력" className="mt-2">
         <div role="row" className="grid grid-cols-7 text-center text-[11px] font-medium text-muted-soft">
           {WEEK.map((w, i) => (
@@ -128,24 +148,6 @@ export default function TripCalendar({ range, onRangeChange, onOpenDay, planCoun
         ))}
       </div>
 
-      <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
-        <span>
-          {!range.start
-            ? "출발하는 날을 눌러 주세요"
-            : !range.end
-              ? "돌아오는 날을 눌러 주세요 (같은 날을 누르면 당일치기)"
-              : "날짜를 누르면 그날 시간·장소를 적을 수 있어요"}
-        </span>
-        {range.start && (
-          <button
-            type="button"
-            onClick={() => onRangeChange({ start: "", end: "" })}
-            className="inline-flex shrink-0 items-center gap-1 font-medium text-muted hover:text-ink"
-          >
-            <RotateCcw aria-hidden size={12} strokeWidth={1.75} /> 기간 다시 고르기
-          </button>
-        )}
-      </div>
     </div>
   );
 }

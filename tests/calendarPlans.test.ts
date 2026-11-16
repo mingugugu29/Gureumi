@@ -125,6 +125,21 @@ describe("draftPlans", () => {
     expect(s.m.has(DRAFT_PLANS_KEY)).toBe(false);
   });
 
+  it("주소 왕복(6자리 반올림) 뒤에도 같은 초안으로 본다", () => {
+    const s = memStorage();
+    const full = { lat: 37.1234555, lng: 127.0000005 }; // 5자리 반올림 경계
+    const viaUrl = { lat: Number(full.lat.toFixed(6)), lng: Number(full.lng.toFixed(6)) };
+    saveDraftPlans(s, "2026-11-16", "2026-11-16", full, [plan("a", "2026-11-16", "10:00", "A")]);
+    expect(readDraftPlans(s, "2026-11-16", "2026-11-16", viaUrl).map((p) => p.id)).toEqual(["a"]);
+  });
+
+  it("쓸 때도 이상한 값은 거른다", () => {
+    const s = memStorage();
+    const bad = { ...plan("b", "2026-11-16", "10:00", "B"), time: "99:99" };
+    saveDraftPlans(s, "2026-11-16", "2026-11-16", BASE, [bad as DraftPlan]);
+    expect(s.m.has(DRAFT_PLANS_KEY)).toBe(false);
+  });
+
   it("변조된 값은 버리고 알려진 칸만 남긴다", () => {
     const good = plan("a", "2026-11-16", "10:00", "A");
     expect(sanitizePlan({ ...good, place: { ...good.place, location: { lat: NaN, lng: 127 } } })).toBeNull();

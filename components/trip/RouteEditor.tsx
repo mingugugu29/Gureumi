@@ -90,9 +90,9 @@ import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
 import TidyBar from "./TidyBar";
 import TripTabBar from "./TripTabBar";
+import ProfileButton from "../shell/ProfileButton";
 import CommunityFeed from "../community/CommunityFeed";
 import {
-  Clock,
   CloudOff,
   Link2,
   NotebookPen,
@@ -877,6 +877,10 @@ export default function RouteEditor({
             {/* 💾 저장은 모든 탭 공통 — 어느 화면에서 고쳤든 여기서 저장한다. (v3-G)
                 일행·초대 버튼은 👥 일행 탭으로 옮겼다. */}
             <div className="ml-auto flex items-start gap-2">
+              {/* 넓은 화면엔 상단 헤더가 없어 내 정보 버튼을 여기 둔다(폰은 헤더 오른쪽) */}
+              <span className="order-last hidden lg:block">
+                <ProfileButton />
+              </span>
               <SaveTripControl
                 trip={trip}
                 recordKey={recordKey}
@@ -969,14 +973,6 @@ export default function RouteEditor({
 
               {/* 지도 + 목록을 한 화면에 — 폰은 위 지도·아래 목록, 넓은 화면은 나란히.
                   (2026-11-16 오너: "지도랑 일정은 같이 있어야") 핀을 누르면 목록에서 강조하고 상세 시트를 연다. */}
-              {/* 달력에서 적은 시각은 아직 DB 칸이 없어 저장하면 빠진다 — 숨기지 않고 미리 말한다(Codex 검증, 0007 시간표에서 저장) */}
-              {visibleDays.some((d) => d.stops.some((s) => s.visitTime)) && (
-                <p className="mt-2 inline-flex items-center gap-1 text-xs text-muted">
-                  <Clock aria-hidden size={12} strokeWidth={1.75} />
-                  적어 둔 시각(예: 10:00)은 아직 저장되지 않아요 — 시간표 저장은 곧 열려요
-                </p>
-              )}
-
               <div className="mt-4 gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
                 <div className="h-[42svh] min-h-[260px] sm:h-[420px] lg:sticky lg:top-4 lg:h-[620px]">
                   <TripMap

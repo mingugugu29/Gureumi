@@ -11,8 +11,9 @@
 // 🔒 신원은 서버가 준다. 이 컴포넌트는 게스트 ID 를 만들지도, 받지도, 보내지도 않는다.
 //    보내는 건 토큰과 닉네임뿐이고 돌아오는 건 쿠키(httpOnly)다.
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { checkNickname, NICKNAME_MAX } from "@/modules/party/identity";
+import { readNickname } from "@/modules/profile/nickname";
 import { markDirection } from "@/modules/shell/navDirection";
 
 export interface JoinFormProps {
@@ -27,6 +28,12 @@ export default function JoinForm({ token, roleLabel }: JoinFormProps) {
   const [nickname, setNickname] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+
+  // 내 정보에 저장해 둔 닉네임으로 미리 채운다(2026-11-16). 비어 있을 때만 — 이미 치고 있던 글은 덮지 않는다.
+  useEffect(() => {
+    const saved = readNickname(localStorage);
+    if (saved) setNickname((cur) => cur || saved);
+  }, []);
 
   /**
    * 입력 중 안내. 서버가 고쳐서 저장하기 **전에** 알려준다 —

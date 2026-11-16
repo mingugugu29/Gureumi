@@ -26,6 +26,7 @@
 import Link from "next/link";
 import CoverGurumi from "@/components/home/CoverGurumi";
 import HomeEntry from "@/components/home/HomeEntry";
+import ProfileButton from "@/components/shell/ProfileButton";
 import { APP_NAME, APP_TAGLINE } from "@/modules/brand";
 
 // 제목을 **일부러 적지 않는다.** 적으면 layout 의 template 이 이름을 한 번 더 붙여
@@ -33,7 +34,11 @@ import { APP_NAME, APP_TAGLINE } from "@/modules/brand";
 
 export default function CoverPage() {
   return (
-    <main className="mx-auto flex min-h-[100svh] w-full max-w-md flex-col px-6 lg:max-w-lg">
+    <main className="relative mx-auto flex min-h-[100svh] w-full max-w-md flex-col px-6 lg:max-w-lg">
+      {/* 내 정보 — 표지에는 헤더가 없어 오른쪽 위에 둔다. 떠 있지 않고(absolute) 표지와 함께 스크롤된다. */}
+      <div className="absolute right-4 z-10" style={{ top: "max(1rem, env(safe-area-inset-top))" }}>
+        <ProfileButton />
+      </div>
       {/* 위아래 여백을 flex 로 나눠 가진다 — 고정 패딩으로 가운데를 맞추면
           화면 높이가 조금만 달라져도 아래가 잘리거나 위가 휑해진다. */}
       <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">

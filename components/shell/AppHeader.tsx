@@ -12,6 +12,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { markDirection } from "@/modules/shell/navDirection";
+import ProfileButton from "./ProfileButton";
 
 export interface BackTarget {
   /**
@@ -39,6 +40,8 @@ export interface AppHeaderProps {
   step?: { current: number; total: number };
   /** 오른쪽에 둘 버튼 하나 정도. */
   action?: ReactNode;
+  /** 내 정보 버튼을 숨긴다 — 내 정보 화면 자신에서. */
+  hideProfile?: boolean;
 }
 
 /** 터치로 누를 수 있는 최소 크기(44px)를 지키는 원형 버튼. */
@@ -67,6 +70,7 @@ export default function AppHeader({
   back,
   step,
   action,
+  hideProfile = false,
 }: AppHeaderProps) {
   const router = useRouter();
 
@@ -120,14 +124,15 @@ export default function AppHeader({
           )}
         </div>
 
-        {/* 오른쪽 위에는 테마 토글(고정)이 떠 있다 — 그 자리를 비워 둔다 */}
-        <div className="flex shrink-0 items-center gap-1 pr-12">
+        {/* 오른쪽: 단계 · 화면별 버튼 · 내 정보. (예전엔 떠 있는 테마 버튼 자리를 비워 뒀다 — 그 버튼은 내 정보로 갔다) */}
+        <div className="flex shrink-0 items-center gap-1.5 pr-2">
           {step && (
             <span className="rounded-full bg-paper-soft px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted">
               {step.current}/{step.total}
             </span>
           )}
           {action}
+          {!hideProfile && <ProfileButton />}
         </div>
       </div>
     </header>

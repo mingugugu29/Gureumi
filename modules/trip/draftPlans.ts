@@ -50,7 +50,8 @@ export function suggestNextTime(plans: readonly DraftPlan[], date: string): stri
 
 /** 어느 초안의 계획인지 — 기간만으로는 같은 날짜의 다른 여행과 섞인다(Codex 검증). 여행지 좌표까지 맞춘다. */
 export function draftIdentity(start: string, end: string, base: LatLng | null): string {
-  return `${start}~${end}@${base ? `${base.lat.toFixed(5)},${base.lng.toFixed(5)}` : "-"}`;
+  // 6자리 — draftToQuery 가 주소에 싣는 자리수와 같아야 왕복 뒤에도 같은 값이 된다(5자리면 반올림 경계에서 어긋난다, Codex)
+  return `${start}~${end}@${base ? `${base.lat.toFixed(6)},${base.lng.toFixed(6)}` : "-"}`;
 }
 
 interface Stored {
@@ -109,7 +110,11 @@ export function saveDraftPlans(
   base: LatLng | null,
   plans: readonly DraftPlan[],
 ): void {
-  const kept = plans.filter((p) => p.date >= start && p.date <= end).slice(0, MAX_DRAFT_PLANS);
+  // 쓸 때도 거른다 — 잘못된 값이 다음 읽기까지 저장소에 남지 않게(Codex)
+  const kept = plans
+    .map(sanitizePlan)
+    .filter((p): p is DraftPlan => p !== null && p.date >= start && p.date <= end)
+    .slice(0, MAX_DRAFT_PLANS);
   if (kept.length === 0) storage.removeItem(DRAFT_PLANS_KEY);
   else
     storage.setItem(

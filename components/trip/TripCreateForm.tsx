@@ -17,6 +17,7 @@ import AddressSearch from "@/components/AddressSearch";
 import AppHeader from "@/components/shell/AppHeader";
 import PageShell from "@/components/shell/PageShell";
 import TripCalendar from "./TripCalendar";
+import ProfileButton from "@/components/shell/ProfileButton";
 import DayPlanSheet from "./DayPlanSheet";
 import {
   DRAFT_PLANS_KEY,
@@ -155,7 +156,11 @@ export default function TripCreateForm({ initialDraft }: TripCreateFormProps) {
       }
     >
       <div className="mx-auto w-full max-w-5xl px-4 pb-10 pt-5 lg:pt-10">
-        <header className="mb-6">
+        <header className="relative mb-6">
+          {/* 넓은 화면엔 상단 헤더가 없어 내 정보 버튼을 여기 둔다 */}
+          <span className="absolute right-0 top-0 hidden lg:block">
+            <ProfileButton />
+          </span>
           <span className="hidden items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700 lg:inline-flex">
             <Plane aria-hidden size={12} strokeWidth={1.75} className="mr-1 inline align-[-1px]" />함께 짜는 여행 루트
           </span>

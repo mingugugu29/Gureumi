@@ -40,16 +40,19 @@ export default function PhoneFrame({ children }: { children: React.ReactNode }) 
 
   return (
     <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center gap-4 overflow-auto bg-paper-soft px-4 py-6">
+      {/* 폰 몸체 색은 테마와 상관없이 짙게 고정 — 다크 테마에서 ink 는 밝은 색이라 흰 테두리가 된다 */}
       <div
-        className="relative shrink-0 overflow-hidden rounded-[48px] border-[10px] border-ink bg-paper shadow-2xl"
+        className="flex shrink-0 flex-col overflow-hidden rounded-[48px] border-[10px] border-[#17141f] bg-[#17141f] shadow-2xl"
         style={{ width: PHONE_W + 20, height: `min(${PHONE_H + 20}px, calc(100svh - 96px))` }}
       >
-        {/* 위 카메라 자리 — 화면을 가리지 않게 테두리 위에 얹는다 */}
-        <span aria-hidden className="absolute left-1/2 top-1.5 z-10 h-6 w-28 -translate-x-1/2 rounded-full bg-ink" />
+        {/* 상태바 줄 + 카메라 자리 — 앱 화면(헤더)을 가리지 않게 화면 위에 따로 둔다 */}
+        <div aria-hidden className="relative h-7 shrink-0">
+          <span className="absolute left-1/2 top-1 h-5 w-24 -translate-x-1/2 rounded-full bg-black" />
+        </div>
         <iframe
           src={src}
           title="구르미 앱 화면"
-          className="h-full w-full border-0"
+          className="w-full flex-1 rounded-b-[38px] border-0 bg-paper"
           // 같은 사이트라 쿠키·저장소가 그대로 이어진다. 위치·클립보드는 앱 기능(내 위치·초대 링크 복사)에 쓴다.
           allow="geolocation; clipboard-write"
         />

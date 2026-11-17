@@ -4,6 +4,7 @@
 //
 // 따로 떼어낸 이유는 InviteRow 와 같다 — 한 줄에 들어가는 정보(권한·활동량·나 표시)가
 //   늘어나는 자리라서, 시트 안에 두면 목록을 손볼 때마다 발급 폼까지 다시 읽어야 한다.
+import { useId } from "react";
 import { Palette } from "lucide-react";
 import type { TripMember, TripRole } from "@/types";
 import { ROLE_LABEL } from "@/modules/party/permissions";
@@ -55,6 +56,8 @@ export default function MemberRow({
   onRoleChange,
   gurumiEdit,
 }: MemberRowProps) {
+  // 펼치는 칸과 두 토글 버튼을 aria-controls 로 잇는다(Codex 검증 — 어디가 열리는지 화면 읽기에 알린다)
+  const pickerId = useId();
   const shownRole = previewRole ?? member.role;
   /**
    * 활동 요약. 아무것도 안 한 사람은 **빈 문구 대신 참여일**을 보여준다 —
@@ -76,6 +79,7 @@ export default function MemberRow({
           onClick={gurumiEdit.onToggle}
           aria-label="내 구르미 바꾸기"
           aria-expanded={gurumiEdit.open}
+          aria-controls={pickerId}
           className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full ring-2 ring-ink/70 transition active:scale-95"
         >
           <GurumiAvatar style={gurumi} className="h-9 w-9" />
@@ -102,6 +106,8 @@ export default function MemberRow({
               type="button"
               onClick={gurumiEdit.onToggle}
               aria-expanded={gurumiEdit.open}
+              aria-controls={pickerId}
+              aria-label={gurumiEdit.open ? "내 구르미 바꾸기 접기" : "내 구르미 바꾸기"}
               className="shrink-0 text-[11px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
             >
               {gurumiEdit.open ? "접기" : "구르미 바꾸기"}
@@ -131,7 +137,11 @@ export default function MemberRow({
         </span>
       )}
       </div>
-      {gurumiEdit?.open && <div className="mt-2">{gurumiEdit.picker}</div>}
+      {gurumiEdit?.open && (
+        <div id={pickerId} role="region" aria-label="내 구르미 고르기" className="mt-2">
+          {gurumiEdit.picker}
+        </div>
+      )}
     </li>
   );
 }

@@ -56,7 +56,7 @@ async function leave(tripId: string) {
   //   지우면 내가 만든 다른 여행(주최자 자리)까지 잃는다. 이 여행의 일행 기록만 지운다.
   //   (목업에서 쿠키를 지우는 건 "보기 전용으로 갇힌 브라우저"를 풀어 주는 탈출구였다.)
   if (tripKind(tripId) === "saved") {
-    return NextResponse.json({ left: existed, path: "/trips" });
+    return NextResponse.json({ left: existed, path: "/me" });
   }
   return clearGuestCookie(
     NextResponse.json({ left: existed, path: "/" }),

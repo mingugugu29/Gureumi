@@ -45,10 +45,12 @@ const postSchema = z.object({
   photos: z.array(z.string().refine(isPhotoPath)).max(PHOTOS_MAX),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
     const viewer = await readGuestId();
-    const routes = await listSharedRoutes(viewer, LIST_LIMIT);
+    // ?mine=1 — 마이페이지 "내가 올린 글"
+    const onlyMine = new URL(req.url).searchParams.get("mine") === "1";
+    const routes = await listSharedRoutes(viewer, LIST_LIMIT, onlyMine);
     return NextResponse.json({ routes });
   } catch (error) {
     return communityErrorResponse(error);

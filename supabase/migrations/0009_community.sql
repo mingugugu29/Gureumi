@@ -206,7 +206,8 @@ $$;
 -- ──────────────────────────────────────────────────────────────
 -- 장소 이름은 글의 route_names(30일 안) → 만료 안 된 places_cache 순. 공용 places 는 보지 않는다.
 -- 작성자 id 는 내보내지 않는다 — "내 글인가"만.
-create or replace function list_shared_routes(p_actor text, p_limit int)
+-- p_only_mine: 마이페이지 "내가 올린 글" — 내 글만(신원이 없으면 빈 목록).
+create or replace function list_shared_routes(p_actor text, p_limit int, p_only_mine boolean default false)
 returns jsonb
 language sql stable
 set search_path = public
@@ -227,14 +228,17 @@ as $$
       'days', (
         select coalesce(jsonb_agg((
           select coalesce(jsonb_agg(jsonb_build_object(
-                   'placeId', pid.value->>'placeId',
+                   'placeId', case when jsonb_typeof(pid.value) = 'string' then pid.value #>> '{}'
+                                   else pid.value->>'placeId' end,
                    'category', pid.value->>'category',
                    -- 글의 이름(30일 안) → 없으면 만료 안 된 공용 캐시
                    'name', coalesce(
                      case when r.created_at > now() - interval '30 days'
                           then nullif(r.route_names->(day.ord::int - 1)->>(pid.ord::int - 1), '') end,
                      (select c.payload->>'name' from places_cache c
-                       where c.place_id = pid.value->>'placeId' and c.expires_at > now()))
+                       where c.place_id = (case when jsonb_typeof(pid.value) = 'string' then pid.value #>> '{}'
+                                                else pid.value->>'placeId' end)
+                         and c.expires_at > now()))
                  ) order by pid.ord), '[]'::jsonb)
             from jsonb_array_elements(day.value) with ordinality as pid(value, ord)
         ) order by day.ord), '[]'::jsonb)
@@ -247,12 +251,13 @@ as $$
     ) as item
     from shared_routes r
     where not r.hidden
+      and (not p_only_mine or (p_actor is not null and r.author_guest_id = p_actor))
     order by r.created_at desc
     limit greatest(1, least(p_limit, 50))
   ) x;
 $$;
 
 revoke all on function create_shared_route(text, jsonb) from public, anon, authenticated;
-revoke all on function list_shared_routes(text, int) from public, anon, authenticated;
+revoke all on function list_shared_routes(text, int, boolean) from public, anon, authenticated;
 grant execute on function create_shared_route(text, jsonb) to service_role;
-grant execute on function list_shared_routes(text, int) to service_role;
+grant execute on function list_shared_routes(text, int, boolean) to service_role;

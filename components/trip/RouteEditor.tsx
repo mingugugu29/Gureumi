@@ -7,7 +7,7 @@
 // 그때 바뀌는 건 "핸들러 안쪽"뿐이고, 아래 UI와 모듈 호출 구조는 그대로 간다.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
   ActorRef,
   Day,
@@ -33,6 +33,7 @@ import {
 } from "@/modules/trip/recommend";
 import RecommendSheet from "./RecommendSheet";
 import { applyDraftPlans, readDraftPlans, type DraftPlan } from "@/modules/trip/draftPlans";
+import { markServerSaved, newLocalId, writeLocalTrip, type WriteResult } from "@/modules/trip/localTrips";
 import AutoFillBar from "./AutoFillBar";
 import { optimizeOrder } from "@/modules/trip/optimizeOrder";
 import {
@@ -166,6 +167,11 @@ export interface RouteEditorProps {
    *   Suspense 경계가 필요하고 첫 그림이 기본 탭으로 깜빡인다(Codex 0-4).
    */
   initialTab?: TripTab;
+  /**
+   * 이 폰에 저장한 여행이면 그 id 와 읽었던 rev(/trip/local/[id]). (2026-11-17 오너: 내 여행은 폰에 바로)
+   * 있으면 고칠 때마다 이 폰에 **자동 저장**한다(localTrips.ts). 서버 "저장"을 누르면 그 뒤로는 서버 여행이 원본.
+   */
+  local?: { id: string; rev: number } | null;
 }
 
 export default function RouteEditor({
@@ -181,9 +187,18 @@ export default function RouteEditor({
   saved = null,
   partyMock = true,
   initialTab = DEFAULT_TRIP_TAB,
+  local = null,
 }: RouteEditorProps) {
   const router = useRouter();
   const [trip, setTrip] = useState<Trip>(initialTrip);
+  /**
+   * 이 폰 자동 저장 상태. rev 는 ref — 저장할 때마다 바뀌고 화면에는 안 보인다.
+   * 실패(용량·다른 탭 충돌·공유됨)면 자동 저장을 멈추고 이유를 띄운다 — 조용히 계속 실패하면 안 된다.
+   */
+  const localRev = useRef<number | null>(local?.rev ?? null);
+  const [localState, setLocalState] = useState<"saved" | Exclude<WriteResult, { ok: true }>["reason"]>("saved");
+  const localStopped = useRef(false);
+  const pendingLocal = useRef<Trip | null>(null);
   // 장소 메모는 Supabase 연결 전까지 **이 브라우저에만** 저장한다(modules/trip/stopNotes.ts).
   //   새로고침해도 남도록 첫 그림 뒤에 저장본을 덮어쓴다. 서버 렌더와 첫 그림이 같아야
   //   hydration 경고가 안 나므로 useState 초기값이 아니라 effect 에서 읽는다.
@@ -212,18 +227,84 @@ export default function RouteEditor({
   }, [noteStorageKey, localNotes]);
   // 여행 만들기 달력에서 적은 "시간 + 장소" → 초안 여행의 빈 Day 에 시간 순서로 담는다(modules/trip/draftPlans.ts).
   //   초안(trip_draft)에서만. 저장한 여행은 DB 가 진실이다. 첫 그림 뒤에 읽는 이유는 메모 effect 와 같다(hydration).
+  //
+  //   📈 2026-11-17 — 초안은 열리자마자 **이 폰의 내 여행**이 된다(폰+서버 같이). 계획을 담은 여행을 폰에 저장하고
+  //   /trip/local/<id> 로 옮긴다 → 새로고침해도 남고 마이페이지 "내 여행"에 보인다. 저장이 막힌 브라우저면 예전처럼
+  //   이 화면에서만 편집한다(아래 안내 문구가 그대로 "새로고침하면 처음 상태").
+  const promoted = useRef(false);
   useEffect(() => {
-    if (initialTrip.id !== "trip_draft") return;
+    // 개발 모드(StrictMode)는 effect 를 두 번 돌린다 — 여행이 둘 생기지 않게 한 번만
+    if (initialTrip.id !== "trip_draft" || promoted.current) return;
+    promoted.current = true;
     let plans: DraftPlan[] = [];
     try {
       plans = readDraftPlans(sessionStorage, initialTrip.startDate, initialTrip.endDate, initialTrip.base);
     } catch {
+      /* 계획 없이 */
+    }
+    const planned = plans.length > 0 ? applyDraftPlans(initialTrip, plans, me) : initialTrip;
+    const id = newLocalId();
+    let result: WriteResult = { ok: false, reason: "blocked" };
+    try {
+      result = writeLocalTrip(localStorage, id, { ...planned, id }, null);
+    } catch {
+      /* localStorage 자체가 막힘 */
+    }
+    if (result.ok) {
+      router.replace(`/trip/local/${id}`);
       return;
     }
-    if (plans.length > 0) setTrip((current) => applyDraftPlans(current, plans, me));
+    if (plans.length > 0) setTrip(planned);
     // 처음 한 번만 — 그 뒤 편집은 화면 상태가 진실이다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 이 폰 자동 저장 — 고칠 때마다 잠깐(300ms) 모았다가 쓴다. 창을 숨기거나 닫을 때·화면을 떠날 때는 바로 쓴다.
+  //   rev 가 어긋나면(다른 탭이 먼저 고침) 덮어쓰지 않고 멈춘다(localTrips.ts ②).
+  const flushLocal = useCallback(() => {
+    const next = pendingLocal.current;
+    if (!local || !next || localStopped.current) return;
+    pendingLocal.current = null;
+    let result: WriteResult;
+    try {
+      result = writeLocalTrip(localStorage, local.id, next, localRev.current);
+    } catch {
+      result = { ok: false, reason: "blocked" };
+    }
+    if (result.ok) {
+      localRev.current = result.rev;
+      setLocalState("saved");
+    } else {
+      // 용량이 찬 건 지우고 다시 시도할 수 있게 멈추지 않는다. 충돌·공유됨은 멈춘다(덮어쓰면 안 된다).
+      if (result.reason !== "full") localStopped.current = true;
+      setLocalState(result.reason);
+    }
+  }, [local]);
+  const firstLocalRender = useRef(true);
+  useEffect(() => {
+    if (!local) return;
+    // 처음 그림은 방금 읽은 값 그대로라 쓸 필요가 없다
+    if (firstLocalRender.current) {
+      firstLocalRender.current = false;
+      return;
+    }
+    pendingLocal.current = trip;
+    const timer = window.setTimeout(flushLocal, 300);
+    return () => window.clearTimeout(timer);
+  }, [trip, local, flushLocal]);
+  useEffect(() => {
+    if (!local) return;
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flushLocal();
+    };
+    window.addEventListener("pagehide", flushLocal);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      window.removeEventListener("pagehide", flushLocal);
+      document.removeEventListener("visibilitychange", onHide);
+      flushLocal(); // 화면을 떠날 때(라우트 이동) 남은 것
+    };
+  }, [local, flushLocal]);
   const [selection, setSelection] = useState<DaySelection>(
     initialTrip.days[0]?.id ?? ALL_DAYS,
   );
@@ -836,15 +917,25 @@ export default function RouteEditor({
    * 표지로 되돌아가는 길. 주최자만 — 일행이 날짜를 바꾸면 남의 일정이
    * 통째로 흔들린다(기획서 §7-1). 권한이 없으면 뒤로가기 자체를 안 그린다.
    */
-  const canEditDates = can(role, "trip:dates") && !saved;
-  const backToCover = saved
-    ? { href: "/trips", label: "내 여행으로" }
+  // 이 폰의 여행도 날짜 수정으로 보내지 않는다 — 표지에서 다시 만들면 **새 여행이 하나 더** 생긴다(Codex 계획 검증)
+  const canEditDates = can(role, "trip:dates") && !saved && !local;
+  const backToCover = saved || local
+    ? { href: "/me", label: "내 여행으로" }
     : canEditDates
       ? { href: `/trip/new?${editQuery}`, label: "여행지·날짜 수정으로" }
       : undefined;
 
   /** 갱신 저장 뒤 — 새로 담은 방문지가 받은 uuid 를 화면 상태에 반영한다. */
   function handleSaved(result: SaveResponse) {
+    // 이 폰의 여행을 서버에 저장(공유)했다 — 그 뒤로는 서버 여행이 원본. 폰 사본은 더 고치지 않는다.
+    if (local) {
+      localStopped.current = true;
+      try {
+        markServerSaved(localStorage, local.id, result.id);
+      } catch {
+        /* 못 남겨도 서버 저장은 끝났다 */
+      }
+    }
     // 저장 뒤 되돌리면 "저장 전 상태"가 다시 만들어진다 — 되돌리기는 저장 전까지만.
     setTidy(null);
     setFill(null);
@@ -1161,10 +1252,26 @@ export default function RouteEditor({
                 </div>
               </div>
 
-              {!saved && (
+              {!saved && !local && (
                 <p className="mt-6 text-center text-xs text-muted-soft">
                   <TriangleAlert aria-hidden size={12} strokeWidth={1.75} className="mr-1 inline" />
                   저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다.
+                </p>
+              )}
+              {!saved && local && (
+                <p
+                  role={localState === "saved" ? undefined : "alert"}
+                  className={`mt-6 text-center text-xs ${localState === "saved" ? "text-muted-soft" : "text-status-down"}`}
+                >
+                  {localState === "saved"
+                    ? "이 폰에 자동 저장돼요 · 일행과 같이 짜려면 위 저장을 눌러 주세요"
+                    : localState === "conflict"
+                      ? "다른 탭(창)에서 이 여행이 바뀌었어요. 새로고침하면 그 내용으로 이어서 고칠 수 있어요"
+                      : localState === "shared"
+                        ? "일행과 공유한 여행이에요. 내 여행에서 공유된 여행을 열어 주세요"
+                        : localState === "full"
+                          ? "폰 저장 공간이 꽉 차서 저장하지 못했어요. 안 쓰는 여행을 지워 주세요"
+                          : "이 브라우저에서는 저장할 수 없어요(사생활 보호 모드 등)"}
                 </p>
               )}
             </>
@@ -1174,6 +1281,8 @@ export default function RouteEditor({
               기록·일행 탭은 **숨기기만** 하고 내리지 않는다 — 내리면 쓰다 만 기록·코멘트 초안과
               구르미 반응이 탭을 옮기는 순간 사라진다(Codex G 검증). 지도만 비용 때문에 내린다. */}
           <div hidden={tab !== "journal"}>
+              {/* 2026-11-17 오너: 일행 코멘트를 기록보다 위로 — 일행이 남긴 말을 먼저 본다 */}
+              {commentsOn && <TripComments tripId={trip.id} />}
               <TravelJournal
                 recordKey={recordKey}
                 days={trip.days}
@@ -1181,7 +1290,6 @@ export default function RouteEditor({
                 author={displayName ?? (role === "owner" ? "주최자" : "나")}
                 canWrite={can(role, "stop:note")}
               />
-              {commentsOn && <TripComments tripId={trip.id} />}
           </div>
 
           {/* ───────── 👥 일행 ───────── */}

@@ -165,9 +165,14 @@ interface ListRow extends Omit<SharedRouteView, "photos"> {
   photos: string[];
 }
 
-export async function listSharedRoutes(viewer: string | null, limit: number): Promise<SharedRouteView[]> {
+export async function listSharedRoutes(
+  viewer: string | null,
+  limit: number,
+  onlyMine = false,
+): Promise<SharedRouteView[]> {
+  if (onlyMine && !viewer) return [];
   const sb = client();
-  const { data, error } = await sb.rpc("list_shared_routes", { p_actor: viewer, p_limit: limit });
+  const { data, error } = await sb.rpc("list_shared_routes", { p_actor: viewer, p_limit: limit, p_only_mine: onlyMine });
   if (error) throw failed(error.message);
   return ((data ?? []) as ListRow[]).map((r) => ({ ...r, photos: r.photos.map((p) => publicUrl(sb, p)) }));
 }

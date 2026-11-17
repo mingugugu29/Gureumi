@@ -4,6 +4,7 @@
 //
 // 따로 떼어낸 이유는 InviteRow 와 같다 — 한 줄에 들어가는 정보(권한·활동량·나 표시)가
 //   늘어나는 자리라서, 시트 안에 두면 목록을 손볼 때마다 발급 폼까지 다시 읽어야 한다.
+import { Palette } from "lucide-react";
 import type { TripMember, TripRole } from "@/types";
 import { ROLE_LABEL } from "@/modules/party/permissions";
 import { SELF_LABEL } from "@/modules/party/votes";
@@ -22,6 +23,11 @@ export interface MemberRowProps {
   gurumi: GurumiStyle;
   previewRole?: TripRole;
   onRoleChange?: (role: "editor" | "viewer") => void;
+  /**
+   * 내 줄에서 구르미 바꾸기(2026-11-17 오너: "내 구르미 바꾸기는 내 구르미가 있는 칸에").
+   * 있으면 내 구르미를 누르거나 "바꾸기"를 눌러 열고, 고르는 칸(picker)은 이 줄 바로 아래에 펼친다.
+   */
+  gurumiEdit?: { open: boolean; onToggle: () => void; picker: React.ReactNode };
 }
 
 /** 권한별 칩 색 — RoleBanner 와 같은 기준이다(제한이 있는 쪽을 눈에 띄게). */
@@ -47,6 +53,7 @@ export default function MemberRow({
   gurumi,
   previewRole,
   onRoleChange,
+  gurumiEdit,
 }: MemberRowProps) {
   const shownRole = previewRole ?? member.role;
   /**
@@ -60,11 +67,27 @@ export default function MemberRow({
   ].filter(Boolean);
 
   return (
-    <li className="flex items-center gap-3 border-b border-line/60 py-3 last:border-b-0">
+    <li className="border-b border-line/60 py-3 last:border-b-0">
+      <div className="flex items-center gap-3">
       {/* 그 사람의 구르미(2026-11-13) — 예전엔 이름 첫 글자 동그라미였다. 나는 테두리로 구분한다. */}
-      <span className={["grid h-10 w-10 shrink-0 place-items-center rounded-full", isMe ? "ring-2 ring-ink/70" : ""].join(" ")}>
-        <GurumiAvatar style={gurumi} className="h-9 w-9" />
-      </span>
+      {gurumiEdit ? (
+        <button
+          type="button"
+          onClick={gurumiEdit.onToggle}
+          aria-label="내 구르미 바꾸기"
+          aria-expanded={gurumiEdit.open}
+          className="relative grid h-10 w-10 shrink-0 place-items-center rounded-full ring-2 ring-ink/70 transition active:scale-95"
+        >
+          <GurumiAvatar style={gurumi} className="h-9 w-9" />
+          <span aria-hidden className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-ink text-paper">
+            <Palette size={9} strokeWidth={2} />
+          </span>
+        </button>
+      ) : (
+        <span className={["grid h-10 w-10 shrink-0 place-items-center rounded-full", isMe ? "ring-2 ring-ink/70" : ""].join(" ")}>
+          <GurumiAvatar style={gurumi} className="h-9 w-9" />
+        </span>
+      )}
 
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 truncate text-sm font-semibold text-ink">
@@ -73,6 +96,16 @@ export default function MemberRow({
             <span className="shrink-0 rounded-full bg-ink px-1.5 py-0.5 text-[10px] font-medium text-paper">
               {SELF_LABEL}
             </span>
+          )}
+          {gurumiEdit && (
+            <button
+              type="button"
+              onClick={gurumiEdit.onToggle}
+              aria-expanded={gurumiEdit.open}
+              className="shrink-0 text-[11px] font-medium text-muted underline-offset-2 hover:text-ink hover:underline"
+            >
+              {gurumiEdit.open ? "접기" : "구르미 바꾸기"}
+            </button>
           )}
         </p>
         <p className="mt-0.5 truncate text-xs text-muted">
@@ -97,6 +130,8 @@ export default function MemberRow({
           {ROLE_LABEL[shownRole]}
         </span>
       )}
+      </div>
+      {gurumiEdit?.open && <div className="mt-2">{gurumiEdit.picker}</div>}
     </li>
   );
 }

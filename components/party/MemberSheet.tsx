@@ -9,7 +9,7 @@
 // 📌 **모든 권한이 볼 수 있다.** 보기 전용에게도 보여주는 이유: 같이 짜는 사람이
 //    누군지는 권한이 아니라 화면의 일부다(members 라우트 주석). 보기 전용이
 //    "이 여행에 내가 혼자 있나?" 하고 헷갈리면 안 된다.
-import { Palette, TriangleAlert, Users, X } from "lucide-react";
+import { TriangleAlert, Users, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { ActorRef, Stop, TripRole } from "@/types";
 import { sameActor } from "@/modules/party/identity";
@@ -153,26 +153,21 @@ export default function MemberSheet({
                 addedCount={addedByMember(stops, member)}
                 previewRole={rolePreviewOn ? previewRoles[member.id] : undefined}
                 onRoleChange={rolePreviewOn && role === "owner" && member.role !== "owner" ? (nextRole) => changePreviewRole(member.id, nextRole) : undefined}
+                // 내 구르미 바꾸기는 내 줄 안에서(2026-11-17 오너) — 아래 따로 있던 칸은 없앴다
+                gurumiEdit={
+                  myGurumi && index === myIndex
+                    ? {
+                        open: pickingGurumi,
+                        onToggle: () => setPickingGurumi((v) => !v),
+                        picker: <GurumiPicker value={myGurumi} busy={busy} onChange={(next) => void pickGurumi(next)} />,
+                      }
+                    : undefined
+                }
               />
             ))}
           </ul>
         )}
 
-        {/* 내 구르미 고르기 — 일행 목록에 내 줄이 있을 때만(보기 전용도 된다: 일정을 바꾸지 않는다) */}
-        {myGurumi && (
-          <section className="mt-4 rounded-2xl border border-line bg-surface px-3 py-3">
-            <button
-              type="button"
-              onClick={() => setPickingGurumi((v) => !v)}
-              aria-expanded={pickingGurumi}
-              className="flex w-full items-center justify-between text-sm font-semibold text-ink"
-            >
-              <span className="inline-flex items-center gap-1.5"><Palette aria-hidden size={14} strokeWidth={1.75} /> 내 구르미 바꾸기</span>
-              <span aria-hidden className="text-muted">{pickingGurumi ? "접기" : "열기"}</span>
-            </button>
-            {pickingGurumi && <GurumiPicker value={myGurumi} busy={busy} onChange={(next) => void pickGurumi(next)} />}
-          </section>
-        )}
 
         {problem && (
           <p className="mt-3 rounded-xl bg-amber-50 dark:bg-amber-400/15 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">

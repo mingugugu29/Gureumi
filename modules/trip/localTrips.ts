@@ -240,15 +240,24 @@ export function markServerSaved(storage: StorageLike, localId: string, serverId:
   }
 }
 
-/** 이 기기에서 지우기 — 본문·목록 둘 다. */
-export function removeLocalTrip(storage: StorageLike, localId: string): void {
+/**
+ * 이 기기에서 지우기 — 목록 먼저, 그다음 본문. 성공했는지 돌려준다(Codex 재검증: 실패를 삼키면
+ *   부르는 쪽이 성공으로 알고 기록·사진만 지워 여행은 남고 부속 데이터만 사라질 수 있었다).
+ *   목록에서 빠지면 그 여행은 보이지 않으므로 목록 쓰기가 성공의 기준이다.
+ */
+export function removeLocalTrip(storage: StorageLike, localId: string): boolean {
   try {
-    storage.removeItem(LOCAL_TRIP_PREFIX + localId);
     writeIndex(
       storage,
       listLocalTrips(storage).filter((s) => s.localId !== localId),
     );
   } catch {
-    /* 저장소가 막힌 브라우저 */
+    return false;
   }
+  try {
+    storage.removeItem(LOCAL_TRIP_PREFIX + localId);
+  } catch {
+    /* 목록에서 빠졌으니 남은 본문은 보이지 않는다 */
+  }
+  return true;
 }

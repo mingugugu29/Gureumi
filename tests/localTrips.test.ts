@@ -83,10 +83,19 @@ describe("쓰기·읽기·목록", () => {
     expect(writeLocalTrip(s, ID(1), trip("A2"), 1, at(1))).toEqual({ ok: true, rev: 2 });
     expect(listLocalTrips(s)).toHaveLength(1);
   });
+  it("지우기가 막히면 false — 부르는 쪽이 기록·사진을 지우지 않게", () => {
+    const s = memory();
+    writeLocalTrip(s, ID(1), trip(), null);
+    s.setItem = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    expect(removeLocalTrip(s, ID(1))).toBe(false);
+    expect(listLocalTrips(s)).toHaveLength(1);
+  });
   it("지우면 본문·목록 모두", () => {
     const s = memory();
     writeLocalTrip(s, ID(1), trip(), null);
-    removeLocalTrip(s, ID(1));
+    expect(removeLocalTrip(s, ID(1))).toBe(true);
     expect(listLocalTrips(s)).toEqual([]);
     expect(s.map.has(LOCAL_TRIP_PREFIX + ID(1))).toBe(false);
   });

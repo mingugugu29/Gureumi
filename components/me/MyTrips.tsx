@@ -33,6 +33,7 @@ export default function MyTrips() {
   const [local, setLocal] = useState<LocalTripSummary[] | null>(null);
   const [remote, setRemote] = useState<Remote>({ kind: "loading" });
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
 
   useEffect(() => {
     const read = () => {
@@ -64,8 +65,10 @@ export default function MyTrips() {
   }, []);
 
   function remove(localId: string) {
+    let removed = false;
     try {
-      removeLocalTrip(localStorage, localId);
+      removed = removeLocalTrip(localStorage, localId);
+      if (!removed) throw new Error("not removed");
       // 이 여행 키로 쓴 여행 기록·장소 메모·사진도 같이(Codex 결과 검증 — 지운 여행의 흔적이 남았다).
       //   공유한 여행이면 서버 저장 때 이미 서버 id 키로 복사돼 있어 여기 것은 남은 사본이다.
       for (const key of [journalStorageKey(localId), noteStorageKey(localId), noteBackupKey(localId)]) {
@@ -73,9 +76,10 @@ export default function MyTrips() {
       }
       setLocal(listLocalTrips(localStorage));
     } catch {
-      /* 저장소가 막힌 브라우저 */
+      /* 저장소가 막힌 브라우저 — 여행 자체를 못 지웠으면 사진도 건드리지 않는다 */
     }
-    void deletePlacePhotosFor(localId);
+    if (removed) void deletePlacePhotosFor(localId);
+    else setFailed(localId);
     setConfirmId(null);
   }
 
@@ -182,6 +186,11 @@ export default function MyTrips() {
             </li>
           ))}
         </ul>
+      )}
+      {failed && (
+        <p role="alert" className="mt-2 text-xs text-status-down">
+          이 브라우저에서 여행을 지우지 못했어요. 잠시 뒤 다시 해 주세요.
+        </p>
       )}
       {remote.kind === "off" && (
         <p className="mt-2 text-[11px] text-muted-soft">일행과 공유한 여행은 서버가 연결되면 여기에 같이 보여요.</p>

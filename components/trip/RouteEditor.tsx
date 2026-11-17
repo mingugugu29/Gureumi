@@ -415,7 +415,11 @@ export default function RouteEditor({
    */
   const [myName, setMyName] = useState<string | null>(displayName ?? null);
   useEffect(() => {
-    if (displayName) return;
+    // 참여 이름이 바뀌면 그 이름을 따른다(Codex 검증 — 처음 값에 머물렀다)
+    if (displayName) {
+      setMyName(displayName);
+      return;
+    }
     try {
       const nick = readNickname(localStorage);
       if (nick) setMyName(nick);

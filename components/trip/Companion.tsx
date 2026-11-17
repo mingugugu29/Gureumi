@@ -176,6 +176,16 @@ export default function Companion({
           {line}
         </p>
       </div>
+      {/* 간식창고 — 말풍선 바로 옆(클리어 버튼보다 앞에 둬야 폰에서 첫 줄에 남는다). 아이콘만(2026-11-17 오너: "과자 아이콘으로"). 말풍선 자리가 넓어져 짧은 말은 한 줄에 든다 */}
+      <button
+        type="button"
+        onClick={() => setBagOpen(true)}
+        aria-label="간식창고"
+        title="간식창고"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-brand-300 hover:text-brand-700"
+      >
+        <Cookie aria-hidden size={18} strokeWidth={1.75} />
+      </button>
       {clearLabel && (
         <button type="button" onClick={clear} className="w-full rounded-full bg-brand-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-brand-700 sm:w-auto">
           <Check aria-hidden size={13} strokeWidth={2} className="mr-1 inline align-[-2px]" />{clearLabel}
@@ -186,16 +196,6 @@ export default function Companion({
           {snackEmoji} 간식 주기
         </button>
       )}
-      {/* 간식창고 — 아이콘만(2026-11-17 오너: "과자 아이콘으로"). 말풍선 자리가 넓어져 짧은 말은 한 줄에 든다 */}
-      <button
-        type="button"
-        onClick={() => setBagOpen(true)}
-        aria-label="간식창고"
-        title="간식창고"
-        className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-brand-300 hover:text-brand-700"
-      >
-        <Cookie aria-hidden size={18} strokeWidth={1.75} />
-      </button>
       {bagOpen && <GurumiBagSheet bag={bag} onClose={() => setBagOpen(false)} />}
       {fed && <span className="shrink-0 text-xs font-semibold text-brand-700">{snackEmoji} 구르미 배부름</span>}
 

@@ -8,14 +8,16 @@
 --   · 모든 접근은 서버 라우트의 service_role 로만. RLS 는 켜고 정책은 만들지 않는다(deny-by-default).
 --   · 함수는 security invoker, 실행 권한은 service_role 에게만.
 --   · 신원(공개 guest id `p_…`)은 서버가 httpOnly 쿠키에서 읽은 값만 넘어온다.
---   · 0006 에 기대지 않는다(아직 적용 안 된 곳이 있다). 0001 의 places·places_cache 만 쓴다.
+--   · 0006 에 기대지 않는다(아직 적용 안 된 곳이 있다). 0001 의 places_cache 는 읽기만 한다.
 --
 -- 📈 2026-11-17 오너: "저장 말고 커뮤니티에 바로 올리기" — 여행을 저장하지 않아도 올린다.
 --   글은 여행과 떨어진 **스냅샷**이다(올린 뒤 여행을 고쳐도 글은 그대로). 그래서 여행 주인 판정이 없다 —
 --   글은 쓴 사람(기기 쿠키)의 것이다. 로그인은 다음 단계: author_user_id 칸을 미리 둔다.
 --
 -- 🔒 Codex 계획 검증(2026-11-17) 반영
---   ① 장소: place_id·분류·좌표는 places(영구 허용, 처음 본 값). 스냅샷 본체(route)에는 place_id 만.
+--   ① 장소: 🔒 공용 places·places_cache 에 **아무것도 쓰지 않는다**(Codex 재검증 — 익명 글이 보낸 좌표·이름이
+--      처음 본 값으로 굳으면 같은 place_id 를 쓰는 저장 여행까지 오염된다). 글 안에만 둔다:
+--      route = [[{placeId, category}]] (place_id 영구 허용, 분류는 우리 값).
 --      🔒 Codex 결과 검증: 익명 글이 보낸 이름을 **공용 places_cache 에 쓰지 않는다** — 쓰면 거짓 이름이
 --      30일 동안 다른 여행·다른 글에도 퍼진다. 대신 이 글 안에만(route_names) 두고 **30일 뒤 지운다**
 --      (Google 표시 정보 30일 규칙). 목록은 글의 이름 → 없으면 만료 안 된 places_cache 순으로 붙인다.
@@ -39,7 +41,7 @@ create table if not exists shared_routes (
   region           text not null,
   themes           text[] not null default '{}',
   body             text not null default '',
-  -- Day 별 place_id 순서: [["ChIJ…","ChIJ…"], ["ChIJ…"]]
+  -- Day 별 장소 순서: [[{"placeId":"ChIJ…","category":"cafe"}, …], …]
   route            jsonb not null,
   -- 올린 사람이 보던 장소 이름 [["이름",…],…] — 표시용, 30일 뒤 null(create_shared_route 가 지운다)
   route_names      jsonb,
@@ -147,12 +149,9 @@ begin
          or abs((v_stop->>'lat')::double precision) > 90 or abs((v_stop->>'lng')::double precision) > 180 then
         raise exception 'bad_route' using errcode = 'P0001';
       end if;
-      -- place_id 는 영구, 좌표·분류는 처음 본 값. 표시 정보는 공용 캐시에 쓰지 않는다(위 ①).
-      insert into places (place_id, category, geom)
-      values (v_stop->>'placeId', v_stop->>'category',
-              st_setsrid(st_makepoint((v_stop->>'lng')::double precision, (v_stop->>'lat')::double precision), 4326)::geography)
-      on conflict (place_id) do nothing;
-      v_ids := v_ids || to_jsonb(v_stop->>'placeId');
+      -- 공용 places 에는 쓰지 않는다(위 ①) — 이 글 안에 place_id·분류만
+      v_ids := v_ids || jsonb_build_array(jsonb_build_object(
+                 'placeId', v_stop->>'placeId', 'category', v_stop->>'category'));
       v_names := v_names || to_jsonb(left(coalesce(v_stop->'display'->>'name', ''), 200));
       v_stops := v_stops + 1;
     end loop;
@@ -205,7 +204,7 @@ $$;
 -- ──────────────────────────────────────────────────────────────
 -- 5) list_shared_routes — 최신순 목록 (숨긴 글 제외)
 -- ──────────────────────────────────────────────────────────────
--- 장소 이름·좌표는 places / places_cache 에서 붙인다. 만료된 캐시는 보내지 않는다(0005 load 와 같다).
+-- 장소 이름은 글의 route_names(30일 안) → 만료 안 된 places_cache 순. 공용 places 는 보지 않는다.
 -- 작성자 id 는 내보내지 않는다 — "내 글인가"만.
 create or replace function list_shared_routes(p_actor text, p_limit int)
 returns jsonb
@@ -228,17 +227,16 @@ as $$
       'days', (
         select coalesce(jsonb_agg((
           select coalesce(jsonb_agg(jsonb_build_object(
-                   'placeId', pid.value,
-                   'category', p.category,
+                   'placeId', pid.value->>'placeId',
+                   'category', pid.value->>'category',
                    -- 글의 이름(30일 안) → 없으면 만료 안 된 공용 캐시
                    'name', coalesce(
                      case when r.created_at > now() - interval '30 days'
                           then nullif(r.route_names->(day.ord::int - 1)->>(pid.ord::int - 1), '') end,
                      (select c.payload->>'name' from places_cache c
-                       where c.place_id = pid.value and c.expires_at > now()))
+                       where c.place_id = pid.value->>'placeId' and c.expires_at > now()))
                  ) order by pid.ord), '[]'::jsonb)
-            from jsonb_array_elements_text(day.value) with ordinality as pid(value, ord)
-            left join places p on p.place_id = pid.value
+            from jsonb_array_elements(day.value) with ordinality as pid(value, ord)
         ) order by day.ord), '[]'::jsonb)
         from jsonb_array_elements(r.route) with ordinality as day(value, ord)
       ),

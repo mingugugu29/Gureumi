@@ -170,8 +170,8 @@ export async function listSharedRoutes(
   limit: number,
   onlyMine = false,
 ): Promise<SharedRouteView[]> {
+  const sb = client(); // 미연결이면 여기서 unconfigured — "내 글 없음"으로 속이지 않게
   if (onlyMine && !viewer) return [];
-  const sb = client();
   const { data, error } = await sb.rpc("list_shared_routes", { p_actor: viewer, p_limit: limit, p_only_mine: onlyMine });
   if (error) throw failed(error.message);
   return ((data ?? []) as ListRow[]).map((r) => ({ ...r, photos: r.photos.map((p) => publicUrl(sb, p)) }));

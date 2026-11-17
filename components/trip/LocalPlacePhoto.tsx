@@ -141,6 +141,19 @@ export async function copyPlacePhotos(pairs: ReadonlyArray<readonly [string, str
   return { copied, failed };
 }
 
+/**
+ * 한 여행(recordKey)의 사진을 모두 지운다 — 마이페이지에서 폰 여행을 지울 때(Codex 결과 검증: 사진이 남았다).
+ * 키 모양이 `<recordKey>:<stopId>` 라 범위 하나로 지운다. 실패해도 여행 삭제는 이미 끝났다 — 조용히 넘어간다.
+ */
+export async function deletePlacePhotosFor(recordKey: string): Promise<void> {
+  if (typeof indexedDB === "undefined" || !recordKey) return;
+  try {
+    await run("readwrite", (store) => store.delete(IDBKeyRange.bound(`${recordKey}:`, `${recordKey}:\uffff`)));
+  } catch {
+    /* 사진 저장소가 막힌 브라우저 */
+  }
+}
+
 function problemText(error: unknown, fallback: string): string {
   if (error instanceof DOMException && error.name === "QuotaExceededError") {
     return "브라우저 저장 공간이 부족해요. 다른 사진을 지우거나 더 작은 사진을 골라 주세요.";

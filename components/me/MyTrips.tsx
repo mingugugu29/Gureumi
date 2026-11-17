@@ -9,6 +9,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CloudUpload, FolderHeart, Plus, Smartphone, Trash2 } from "lucide-react";
 import { listLocalTrips, removeLocalTrip, type LocalTripSummary } from "@/modules/trip/localTrips";
+import { journalStorageKey } from "@/modules/trip/journal";
+import { noteBackupKey, noteStorageKey } from "@/modules/trip/stopNotes";
+import { deletePlacePhotosFor } from "@/components/trip/LocalPlacePhoto";
 import { ROLE_LABEL } from "@/modules/party/permissions";
 import { markDirection } from "@/modules/shell/navDirection";
 import type { TripRole } from "@/types";
@@ -63,10 +66,16 @@ export default function MyTrips() {
   function remove(localId: string) {
     try {
       removeLocalTrip(localStorage, localId);
+      // 이 여행 키로 쓴 여행 기록·장소 메모·사진도 같이(Codex 결과 검증 — 지운 여행의 흔적이 남았다).
+      //   공유한 여행이면 서버 저장 때 이미 서버 id 키로 복사돼 있어 여기 것은 남은 사본이다.
+      for (const key of [journalStorageKey(localId), noteStorageKey(localId), noteBackupKey(localId)]) {
+        localStorage.removeItem(key);
+      }
       setLocal(listLocalTrips(localStorage));
     } catch {
       /* 저장소가 막힌 브라우저 */
     }
+    void deletePlacePhotosFor(localId);
     setConfirmId(null);
   }
 

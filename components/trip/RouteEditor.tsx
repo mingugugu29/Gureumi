@@ -32,7 +32,7 @@ import {
   type PickKind,
 } from "@/modules/trip/recommend";
 import RecommendSheet from "./RecommendSheet";
-import { applyDraftPlans, readDraftPlans, type DraftPlan } from "@/modules/trip/draftPlans";
+import { applyDraftPlans, DRAFT_PLANS_KEY, readDraftPlans, type DraftPlan } from "@/modules/trip/draftPlans";
 import { markServerSaved, newLocalId, writeLocalTrip, type WriteResult } from "@/modules/trip/localTrips";
 import AutoFillBar from "./AutoFillBar";
 import { optimizeOrder } from "@/modules/trip/optimizeOrder";
@@ -199,6 +199,8 @@ export default function RouteEditor({
   const [localState, setLocalState] = useState<"saved" | Exclude<WriteResult, { ok: true }>["reason"]>("saved");
   const localStopped = useRef(false);
   const pendingLocal = useRef<Trip | null>(null);
+  /** 초안을 폰에 처음 저장하지 못한 이유 — 조용히 넘어가면 "저장되는 줄" 안다(Codex 결과 검증). */
+  const [draftSaveFail, setDraftSaveFail] = useState<Exclude<WriteResult, { ok: true }>["reason"] | null>(null);
   // 장소 메모는 Supabase 연결 전까지 **이 브라우저에만** 저장한다(modules/trip/stopNotes.ts).
   //   새로고침해도 남도록 첫 그림 뒤에 저장본을 덮어쓴다. 서버 렌더와 첫 그림이 같아야
   //   hydration 경고가 안 나므로 useState 초기값이 아니라 effect 에서 읽는다.
@@ -251,9 +253,16 @@ export default function RouteEditor({
       /* localStorage 자체가 막힘 */
     }
     if (result.ok) {
+      // 계획은 이 여행에 담겼다 — 같은 기간·여행지로 새 여행을 만들 때 옛 계획이 또 들어가지 않게 지운다
+      try {
+        sessionStorage.removeItem(DRAFT_PLANS_KEY);
+      } catch {
+        /* 못 지워도 여행은 저장됐다 */
+      }
       router.replace(`/trip/local/${id}`);
       return;
     }
+    setDraftSaveFail(result.reason);
     if (plans.length > 0) setTrip(planned);
     // 처음 한 번만 — 그 뒤 편집은 화면 상태가 진실이다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1253,9 +1262,18 @@ export default function RouteEditor({
               </div>
 
               {!saved && !local && (
-                <p className="mt-6 text-center text-xs text-muted-soft">
+                <p
+                  role={draftSaveFail ? "alert" : undefined}
+                  className={`mt-6 text-center text-xs ${draftSaveFail ? "text-status-down" : "text-muted-soft"}`}
+                >
                   <TriangleAlert aria-hidden size={12} strokeWidth={1.75} className="mr-1 inline" />
-                  저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다.
+                  {draftSaveFail === "too_many"
+                    ? "이 폰에 여행이 너무 많아 저장하지 못했어요. 마이페이지에서 안 쓰는 여행을 지워 주세요 — 지금은 새로고침하면 사라져요."
+                    : draftSaveFail === "full"
+                      ? "폰 저장 공간이 꽉 차서 저장하지 못했어요 — 지금은 새로고침하면 사라져요."
+                      : draftSaveFail
+                        ? "이 브라우저에서는 폰에 저장할 수 없어요(사생활 보호 모드 등) — 새로고침하면 사라져요."
+                        : "저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다."}
                 </p>
               )}
               {!saved && local && (

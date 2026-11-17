@@ -18,6 +18,7 @@
 //   비 오는 날을 기다리지 않고 "비가 어떻게 보이나"를 확인하는 용도다.
 //   **연출만** 바뀐다 — 날씨 배지·온도·강수확률은 예보 그대로다(scene.ts 주석).
 import RouteEditor from "@/components/trip/RouteEditor";
+import PhoneFrame from "@/components/shell/PhoneFrame";
 import { queryToDraft } from "@/modules/trip/draft";
 import { mockTripStartingOn, tripFromDraft } from "@/modules/trip/mock";
 import { isTripRole } from "@/modules/party/permissions";
@@ -72,7 +73,9 @@ export default async function TripDemoPage({
   // 연출 미리보기. 모르는 값이 오면 조용히 무시한다(`?as=` 와 같은 태도).
   const sky = isWeatherCondition(params.sky) ? params.sky : null;
 
+  // 2026-11-17 오너: 데모는 앱 버전 — PC 에서도 폰 화면 틀 안에서 보인다(`?frame=0` 이면 넓은 화면)
   return (
+    <PhoneFrame>
     <RouteEditor
       key={draft ? JSON.stringify(draft) : "sample"}
       recordKey={draft ? JSON.stringify(draft) : "sample"}
@@ -88,5 +91,6 @@ export default async function TripDemoPage({
       skyPreview={sky}
       initialTab={parseTripTab(params.tab)}
     />
+    </PhoneFrame>
   );
 }

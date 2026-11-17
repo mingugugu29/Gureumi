@@ -360,7 +360,7 @@ export default function ShareRouteSheet({
           글과 사진에 실명·연락처·집 주소, 다른 사람 얼굴이 없는지 확인했어요
         </label>
 
-        {(problem || ("error" in check && (title || region))) && (
+        {(problem || ("error" in check && region.trim() !== "")) && (
           <p role="alert" className="mt-3 flex items-center gap-1.5 text-xs text-status-down">
             <TriangleAlert aria-hidden size={13} strokeWidth={1.75} />
             {problem ?? ("error" in check ? check.error : "")}
@@ -369,7 +369,7 @@ export default function ShareRouteSheet({
 
         <button type="button" disabled={!canSubmit} onClick={submit} className="btn-solid mt-4 w-full px-4 py-3 text-sm">
           {busy && <Loader2 aria-hidden size={16} strokeWidth={1.75} className="animate-spin" />}
-          {busy ? "올리는 중" : uploading ? "사진 올리는 중…" : `${authorName} 이름으로 올리기`}
+          {busy ? "올리는 중" : uploading ? "사진 올리는 중…" : `올리기 · ${authorName}`}
         </button>
       </div>
     </div>

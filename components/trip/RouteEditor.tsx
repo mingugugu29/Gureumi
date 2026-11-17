@@ -26,6 +26,8 @@ import {
   pickOne,
   sampleCandidates,
   stopFromRecommended,
+  DEFAULT_RADIUS,
+  radiusForMode,
   type CandidatesByCategory,
   type PickKind,
 } from "@/modules/trip/recommend";
@@ -92,6 +94,8 @@ import TidyBar from "./TidyBar";
 import TripTabBar from "./TripTabBar";
 import ProfileButton from "../shell/ProfileButton";
 import CommunityFeed from "../community/CommunityFeed";
+import ShareRouteSheet from "../community/ShareRouteSheet";
+import { readNickname } from "@/modules/profile/nickname";
 import {
   CloudOff,
   Link2,
@@ -311,6 +315,12 @@ export default function RouteEditor({
   const [searchDayId, setSearchDayId] = useState<string | null>(null);
   /** 일행 목록 시트가 열려 있는지. (V5-c) 초대 시트와 같은 이유로 열 때만 마운트한다. */
   const [membersOpen, setMembersOpen] = useState(false);
+  /**
+   * 커뮤니티에 올리기 시트(2026-11-17). 올린 뒤 목록을 다시 부르도록 숫자를 하나 올린다.
+   * 올리는 건 **저장한 여행의 주최자만** — 서버가 DB 에서 루트를 뜨므로 저장 전에는 올릴 게 없다.
+   */
+  const [shareOpen, setShareOpen] = useState(false);
+  const [communityReload, setCommunityReload] = useState(0);
   /** 내 구르미 모양·색 — 일행 목록의 내 자리에서 정한다(일행 시트에서 바꾸면 여기도 바뀐다). */
   const [myGurumi, setMyGurumi] = useState<GurumiStyle | undefined>(() => {
     const i = members.findIndex((m) => sameActor(m.actor, me));
@@ -327,6 +337,16 @@ export default function RouteEditor({
    * "Day2는 왜 차로 나오지?" 를 매번 확인해야 한다.
    */
   const [travelMode, setTravelMode] = useState<TravelMode>(DEFAULT_TRAVEL_MODE);
+  /**
+   * 추천 받기 반경(m). (2026-11-17 오너: 거리 고르기 + 뚜벅이/자차)
+   * 이동수단은 위 travelMode 를 그대로 쓴다 — 추천 시트에서 자차를 고르면 일정 이동시간도 차 기준이 된다.
+   * 반경은 이동수단마다 목록이 달라서, 수단을 바꿀 때 그 목록에 없는 값이면 기본값으로 돌린다(changeTravelMode).
+   */
+  const [recRadiusM, setRecRadiusM] = useState<number>(DEFAULT_RADIUS[DEFAULT_TRAVEL_MODE]);
+  function changeTravelMode(mode: TravelMode) {
+    setTravelMode(mode);
+    setRecRadiusM((r) => radiusForMode(mode, r));
+  }
   /**
    * 방금 장소를 담은 시각. (G1) 동행 캐릭터가 **사용자가 방금 한 행동**에 반응하는 근거다.
    * 숫자(시각)를 들고 있는 이유: 연달아 담아도 매번 다시 반응해야 하므로,
@@ -540,15 +560,17 @@ export default function RouteEditor({
    */
   async function loadCandidates(
     center: LatLng,
+    radiusM: number,
   ): Promise<{ cands: CandidatesByCategory; sampleReason: string | null }> {
-    const key = `${center.lat.toFixed(3)},${center.lng.toFixed(3)}`;
+    // 반경도 키에 넣는다 — 1km 로 받은 후보를 10km 요청에 다시 쓰면 넓게 찾은 게 아니다
+    const key = `${center.lat.toFixed(3)},${center.lng.toFixed(3)},${radiusM}`;
     const hit = candidateCache.current.get(key);
     if (hit) return { cands: hit, sampleReason: null };
     try {
       const res = await fetch("/api/places/nearby", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ center, radiusM: 2000, maxResults: 20 }),
+        body: JSON.stringify({ center, radiusM, maxResults: 20 }),
       });
       if (res.ok) {
         const data = (await res.json()) as { places?: Partial<CandidatesByCategory> };
@@ -561,7 +583,7 @@ export default function RouteEditor({
         return { cands, sampleReason: null };
       }
       return {
-        cands: sampleCandidates(center),
+        cands: sampleCandidates(center, radiusM),
         sampleReason:
           res.status === 503
             ? "장소 검색 키가 없어 샘플 후보예요"
@@ -570,7 +592,7 @@ export default function RouteEditor({
               : "장소 검색이 안 돼 샘플 후보예요",
       };
     } catch {
-      return { cands: sampleCandidates(center), sampleReason: "연결이 안 돼 샘플 후보예요" };
+      return { cands: sampleCandidates(center, radiusM), sampleReason: "연결이 안 돼 샘플 후보예요" };
     }
   }
 
@@ -586,16 +608,18 @@ export default function RouteEditor({
     }
     recBusyRef.current = true;
     const gen = ++recGenRef.current;
+    // 누른 순간의 반경 — 기다리는 동안 바꿔도 이 요청은 이 반경으로 고른다
+    const radiusM = recRadiusM;
     setRecBusy(true);
     setRecNotice(null);
     try {
-      const { cands, sampleReason } = await loadCandidates(from);
+      const { cands, sampleReason } = await loadCandidates(from, radiusM);
       // 기다리는 사이 시트를 닫았거나(다시 열었거나) 다른 Day 로 바꿨으면 담지 않는다
       if (recGenRef.current !== gen || recommendDayIdRef.current !== dayId) return;
       const latest = tripRef.current.days.find((d) => d.id === dayId);
       if (!latest) return;
       // 맨 뒤에 **더하기만** 한다 — 그 사이 누가 담은 곳도 그대로 남는다(최신 stops 기준)
-      const pick = pickOne(cands, kind, from, excludeFrom(latest.stops));
+      const pick = pickOne(cands, kind, from, excludeFrom(latest.stops), Math.random, radiusM);
       if (!pick) {
         setRecNotice(
           kind === "random" ? "근처에 더 고를 후보가 없어요" : "근처에 더 고를 후보가 없어요 — 다른 분류를 골라 보세요",
@@ -639,10 +663,11 @@ export default function RouteEditor({
     const asked = day.stops;
     recBusyRef.current = true;
     const gen = ++recGenRef.current;
+    const radiusM = recRadiusM;
     setRecBusy(true);
     setRecNotice(null);
     try {
-      const { cands, sampleReason } = await loadCandidates(start);
+      const { cands, sampleReason } = await loadCandidates(start, radiusM);
       // 시트를 닫았거나 다시 열었으면(세대가 바뀜) 버린다
       if (recGenRef.current !== gen || recommendDayIdRef.current !== dayId) return;
       const current = tripRef.current;
@@ -655,7 +680,7 @@ export default function RouteEditor({
       if (latest.stops.length > 0 && !can(role, "stop:delete")) return;
       // 다른 Day 에 이미 있는 곳은 빼고 채운다 — 같은 곳을 이틀 가지 않게
       const others = current.days.filter((d) => d.id !== dayId).flatMap((d) => d.stops);
-      const result = autoFillDay(cands, start, excludeFrom(others));
+      const result = autoFillDay(cands, start, excludeFrom(others), undefined, radiusM);
       if (result.picks.length === 0) {
         setRecNotice("근처에 추천할 장소를 찾지 못했어요");
         return;
@@ -920,6 +945,36 @@ export default function RouteEditor({
             />
           </div>}
 
+          {/* ───────── 🟣 구르미 ─────────
+              2026-11-17 오너: 일행 탭에서 일정 맨 위로. 일정 내용은 탭을 나가면 내리지만 구르미는
+              **숨기기만** 한다 — 내리면 말풍선·반응이 탭을 오갈 때마다 처음으로 돌아간다(Codex 계획 검증). */}
+          <div hidden={tab !== "plan"} className="mt-4">
+              {/* 🧪 동행 캐릭터 (G1 시험). 아니다 싶으면 이 블록과 `components/trip/Companion.tsx`,
+                  `modules/companion/` 을 지우면 끝난다 — 다른 기능은 이 캐릭터를 모른다. */}
+              <Companion
+                view={companion}
+                name="구르미"
+                condition={sceneCondition}
+                clearLabel={gameDay && gameDay.stops.length >= 2 && can(role, "stop:vote") && !clearedDays.includes(gameDay.id) ? `Day${gameDay.dayIndex} 루트 클리어` : undefined}
+                onClear={() => { if (gameDay) setClearedDays((days) => [...days, gameDay.id]); }}
+                foodAvailable={Boolean(gameDay && clearedDays.includes(gameDay.id) && !fedDays.includes(gameDay.id))}
+                fed={Boolean(gameDay && fedDays.includes(gameDay.id))}
+                onFeed={() => {
+                  if (gameDay) setFedDays((days) => [...days, gameDay.id]);
+                }}
+                souvenir={souvenirInfo}
+                gurumi={myGurumi}
+              />
+              {gameDay && gameDay.stops.length < 2 && can(role, "stop:vote") && (
+                <p className="mt-2 text-center text-xs text-muted">방문지 2곳을 담으면 루트를 클리어할 수 있어요.</p>
+              )}
+              {showingAll && can(role, "stop:vote") && (
+                <p className="mt-2 text-center text-xs text-muted">
+                  Day 클리어 {clearedDays.length}/{trip.days.length} · 구르미 간식 {fedDays.length}/{trip.days.length} · Day를 선택해 진행하세요
+                </p>
+              )}
+          </div>
+
           {/* ───────── 📋 일정 ───────── */}
           {tab === "plan" && (
             <>
@@ -951,7 +1006,7 @@ export default function RouteEditor({
                 )}
                 {/* 이동수단 토글 — 요약 줄에 두는 이유: 바뀌는 값(이동 시간)이 바로 옆에 있다 */}
                 {visibleStopCount > 0 && (
-                  <TravelModeToggle mode={travelMode} onChange={setTravelMode} />
+                  <TravelModeToggle mode={travelMode} onChange={changeTravelMode} />
                 )}
                 {!showingAll && visibleDays[0]?.date && (
                   <WeatherBadge weather={weather.byDate.get(visibleDays[0].date)} />
@@ -1130,31 +1185,6 @@ export default function RouteEditor({
 
           {/* ───────── 👥 일행 ───────── */}
           <div hidden={tab !== "party"}>
-              {/* 🧪 동행 캐릭터 (G1 시험). 아니다 싶으면 이 블록과 `components/trip/Companion.tsx`,
-                  `modules/companion/` 을 지우면 끝난다 — 다른 기능은 이 캐릭터를 모른다. */}
-              <Companion
-                view={companion}
-                name="구르미"
-                condition={sceneCondition}
-                clearLabel={gameDay && gameDay.stops.length >= 2 && can(role, "stop:vote") && !clearedDays.includes(gameDay.id) ? `Day${gameDay.dayIndex} 루트 클리어` : undefined}
-                onClear={() => { if (gameDay) setClearedDays((days) => [...days, gameDay.id]); }}
-                foodAvailable={Boolean(gameDay && clearedDays.includes(gameDay.id) && !fedDays.includes(gameDay.id))}
-                fed={Boolean(gameDay && fedDays.includes(gameDay.id))}
-                onFeed={() => {
-                  if (gameDay) setFedDays((days) => [...days, gameDay.id]);
-                }}
-                souvenir={souvenirInfo}
-                gurumi={myGurumi}
-              />
-              {gameDay && gameDay.stops.length < 2 && can(role, "stop:vote") && (
-                <p className="mt-2 text-center text-xs text-muted">방문지 2곳을 담으면 루트를 클리어할 수 있어요.</p>
-              )}
-              {showingAll && can(role, "stop:vote") && (
-                <p className="mt-2 text-center text-xs text-muted">
-                  Day 클리어 {clearedDays.length}/{trip.days.length} · 구르미 간식 {fedDays.length}/{trip.days.length} · Day를 선택해 진행하세요
-                </p>
-              )}
-
               {/* 일행 목록 — 권한을 보지 않는다. 같이 짜는 사람이 누군지는
                   권한이 아니라 화면의 일부다(members 라우트 주석). */}
               {partyOn ? (
@@ -1199,7 +1229,18 @@ export default function RouteEditor({
               자리만 먼저 만들어 둔다(2026-11-16 오너). 올리기·둘러보기는 단계 F 에서 채운다 —
               그 전에 "아무것도 없음"이 고장처럼 보이지 않게 무엇이 올지 적어 둔다. */}
           {/* 2026-11-16 오너: 예시 데이터를 넣어 화면 모양부터. 진짜 올리기·가져오기는 단계 F. */}
-          {tab === "community" && <CommunityFeed />}
+          {tab === "community" && (
+            <CommunityFeed
+              reloadKey={communityReload}
+              share={
+                role !== "owner"
+                  ? { reason: "여행을 만든 사람만 커뮤니티에 올릴 수 있어요" }
+                  : !saved
+                    ? { reason: "여행을 저장하면 내 루트를 사진과 함께 올릴 수 있어요" }
+                    : { onOpen: () => setShareOpen(true) }
+              }
+            />
+          )}
 
           {/* 화면 읽기 프로그램에 "지금 어느 화면인지" 알린다 — 탭을 바꾸면 맨 위로만 올라가고
               포커스는 탭바에 남으므로, 바뀐 걸 소리로도 알려 준다(Codex G 권장). */}
@@ -1273,6 +1314,24 @@ export default function RouteEditor({
         />
       )}
 
+      {/* 커뮤니티 올리기 시트도 셸 밖. 저장한 여행의 주최자만(서버가 한 번 더 본다). */}
+      {shareOpen && saved && role === "owner" && (
+        <ShareRouteSheet
+          tripId={saved.id}
+          defaultTitle={trip.title}
+          days={trip.days.map((d) => ({
+            dayIndex: d.dayIndex,
+            names: sortStops([...d.stops]).map((s) => s.place.name ?? "장소"),
+          }))}
+          authorName={(typeof window !== "undefined" && readNickname(localStorage)) || displayName || "익명"}
+          onPosted={() => {
+            setShareOpen(false);
+            setCommunityReload((n) => n + 1);
+          }}
+          onClose={() => setShareOpen(false)}
+        />
+      )}
+
       {/* 추천 받기 시트도 셸 밖. 권한은 여기서도 한 번 더 본다. (v3-H) */}
       {recommendDayId && can(role, "stop:add") && (() => {
         const d = trip.days.find((x) => x.id === recommendDayId);
@@ -1282,6 +1341,10 @@ export default function RouteEditor({
             stopCount={d.stops.length}
             busy={recBusy}
             notice={recNotice}
+            mode={travelMode}
+            radiusM={recRadiusM}
+            onModeChange={changeTravelMode}
+            onRadiusChange={setRecRadiusM}
             onPick={(kind) => void handlePick(d.id, kind)}
             onAutoFill={() => void handleAutoFill(d.id)}
             onClose={() => openRecommend(null)}

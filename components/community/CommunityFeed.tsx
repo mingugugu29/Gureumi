@@ -1,16 +1,21 @@
 "use client";
 
-// [커뮤니티] 다른 사람들의 여행 루트·기록 둘러보기 — **예시 데이터** 화면. (2026-11-16 오너 요청)
+// [커뮤니티] 다른 사람들의 여행 루트·기록 둘러보기. (2026-11-16 오너 요청)
+//
+// 📈 2026-11-17 — **실제로 올린 글**(사진 포함, 0009)을 맨 위에, 그 아래 예시 글. 서버가 준비 전(503)이면 예시만.
 //
 // 진짜 올리기·저장·복사는 단계 F(서버 shared_routes)에서 붙인다. 지금은 화면 모양을 먼저 보여 주는 것:
 //   검색(제목·지역·장소·글쓴이) / 지역 칩 / 테마 칩 / 최신·인기순 / 카드(루트 미리보기·기록 한 줄·좋아요·저장).
 //   좋아요·저장은 이 화면 안에서만 바뀌고 어디에도 남지 않는다. "내 여행으로 가져오기"는 준비 중.
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bookmark,
   ChevronRight,
   Heart,
+  Loader2,
   MapPin,
+  Share2,
+  Trash2,
   MessageCircle,
   Search,
   Sparkles,
@@ -25,8 +30,33 @@ import {
   type CommunitySort,
   type CommunityTheme,
 } from "@/modules/community/sampleRoutes";
+import { postedLabel, type SharedRouteView } from "@/modules/community/post";
 
-export default function CommunityFeed() {
+export interface CommunityFeedProps {
+  /** 올리기 버튼. 못 올리는 상태면 reason 을 버튼 대신 보여 준다. */
+  share?: { onOpen: () => void } | { reason: string };
+  /** 바뀌면 목록을 다시 불러온다(방금 올린 글이 보이게). */
+  reloadKey?: number;
+}
+
+type Remote =
+  | { kind: "loading" }
+  | { kind: "ready"; routes: SharedRouteView[] }
+  | { kind: "unconfigured" }
+  | { kind: "error" };
+
+/** 올린 글도 같은 검색·칩으로 거른다. */
+function matchShared(r: SharedRouteView, q: string, region: string | null, theme: CommunityTheme | null): boolean {
+  if (region && r.region !== region) return false;
+  if (theme && !r.themes.includes(theme)) return false;
+  if (!q) return true;
+  const hay = [r.title, r.region, r.authorName, r.body, ...r.days.flat().map((p) => p.name ?? "")]
+    .join(" ")
+    .toLowerCase();
+  return hay.includes(q.toLowerCase());
+}
+
+export default function CommunityFeed({ share, reloadKey = 0 }: CommunityFeedProps = {}) {
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState<string | null>(null);
   const [theme, setTheme] = useState<CommunityTheme | null>(null);
@@ -35,7 +65,33 @@ export default function CommunityFeed() {
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   const [openId, setOpenId] = useState<string | null>(null);
 
-  const regions = useMemo(() => routeRegions(SAMPLE_ROUTES), []);
+  const [remote, setRemote] = useState<Remote>({ kind: "loading" });
+
+  const load = useCallback(async () => {
+    try {
+      const res = await fetch("/api/community/routes", { cache: "no-store" });
+      if (res.status === 503) return setRemote({ kind: "unconfigured" });
+      if (!res.ok) return setRemote({ kind: "error" });
+      const data = (await res.json()) as { routes?: SharedRouteView[] };
+      setRemote({ kind: "ready", routes: data.routes ?? [] });
+    } catch {
+      setRemote({ kind: "error" });
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load, reloadKey]);
+
+  const shared = useMemo(() => (remote.kind === "ready" ? remote.routes : []), [remote]);
+  const sharedShown = useMemo(
+    () => shared.filter((r) => matchShared(r, query.trim(), region, theme)),
+    [shared, query, region, theme],
+  );
+
+  const regions = useMemo(
+    () => [...new Set([...shared.map((r) => r.region), ...routeRegions(SAMPLE_ROUTES)])],
+    [shared],
+  );
   const routes = useMemo(
     () => filterRoutes(SAMPLE_ROUTES, { query, region, theme, sort }),
     [query, region, theme, sort],
@@ -50,10 +106,22 @@ export default function CommunityFeed() {
 
   return (
     <section className="mt-6" aria-label="커뮤니티">
-      <div className="flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs text-muted">
-        <Sparkles aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
-        지금 보이는 글은 화면 예시예요. 내 여행 올리기·가져오기는 곧 열려요.
-      </div>
+      {/* 내 루트 올리기 */}
+      {share && "onOpen" in share ? (
+        <button type="button" onClick={share.onOpen} className="btn-solid w-full px-4 py-3 text-sm">
+          <Share2 aria-hidden size={16} strokeWidth={1.75} />내 여행 루트 올리기
+        </button>
+      ) : share ? (
+        <p className="rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted">
+          {share.reason}
+        </p>
+      ) : null}
+      {remote.kind === "unconfigured" && (
+        <p className="mt-2 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs text-muted">
+          <Sparkles aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
+          커뮤니티 서버가 아직 준비 전이라 예시 글만 보여요.
+        </p>
+      )}
 
       {/* 검색 */}
       <label className="glass-card mt-4 flex items-center gap-2 px-4 py-2.5">
@@ -107,13 +175,38 @@ export default function CommunityFeed() {
         </div>
       </div>
 
+      {/* 실제로 올린 글 */}
+      {remote.kind === "loading" && (
+        <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-muted">
+          <Loader2 aria-hidden size={14} className="animate-spin" /> 올린 글을 불러오는 중
+        </p>
+      )}
+      {remote.kind === "error" && (
+        <p className="mt-4 text-center text-xs text-muted">
+          올린 글을 불러오지 못했어요.{" "}
+          <button type="button" onClick={() => void load()} className="font-medium text-ink underline">
+            다시 시도
+          </button>
+        </p>
+      )}
+      {sharedShown.length > 0 && (
+        <ul className="mt-4 grid gap-3 lg:grid-cols-2">
+          {sharedShown.map((r) => (
+            <li key={r.id}>
+              <SharedCard route={r} onDeleted={() => void load()} />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3 className="mt-6 text-xs font-semibold text-muted">예시 글</h3>
       {/* 목록 */}
       {routes.length === 0 ? (
         <p className="glass-card mt-4 px-4 py-8 text-center text-sm text-muted">
           조건에 맞는 루트가 없어요. 검색어나 칩을 바꿔 보세요.
         </p>
       ) : (
-        <ul className="mt-4 grid gap-3 lg:grid-cols-2">
+        <ul className="mt-2 grid gap-3 lg:grid-cols-2">
           {routes.map((r) => (
             <li key={r.id}>
               <RouteCard
@@ -130,6 +223,128 @@ export default function CommunityFeed() {
         </ul>
       )}
     </section>
+  );
+}
+
+/** 실제로 올린 글 카드 — 사진(가로로 넘기기) + 루트 + 한마디. 내 글이면 내리기. */
+function SharedCard({ route: r, onDeleted }: { route: SharedRouteView; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const days = open ? r.days : r.days.slice(0, 1);
+
+  async function remove() {
+    setDeleting(true);
+    setProblem(null);
+    try {
+      const res = await fetch(`/api/community/routes/${r.id}`, { method: "DELETE" });
+      if (res.ok || res.status === 404) return onDeleted();
+      setProblem("내리지 못했어요. 잠시 뒤 다시 해 주세요");
+    } catch {
+      setProblem("연결이 안 돼 내리지 못했어요");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  return (
+    <article className="glass-card overflow-hidden">
+      {r.photos.length > 0 && (
+        <div className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto" aria-label={`사진 ${r.photos.length}장`}>
+          {r.photos.map((src, i) => (
+            // eslint-disable-next-line @next/next/no-img-element -- Supabase 공개 버킷 사진(이미 줄여서 올림)
+            <img
+              key={src}
+              src={src}
+              alt={`${r.title} 사진 ${i + 1}`}
+              loading="lazy"
+              className="aspect-[4/3] w-full shrink-0 snap-center object-cover"
+            />
+          ))}
+        </div>
+      )}
+      <div className="p-4">
+        <div className="flex items-center gap-2 text-xs text-muted">
+          <span className="inline-flex shrink-0 items-center gap-1 font-medium text-ink-soft">
+            <MapPin aria-hidden size={12} strokeWidth={1.75} /> {r.region}
+          </span>
+          <span>·</span>
+          <span className="shrink-0">{r.dayCount === 1 ? "당일" : `${r.dayCount - 1}박${r.dayCount}일`}</span>
+          <span>·</span>
+          <span className="truncate">{r.authorName}</span>
+          {r.photos.length > 1 && <span className="shrink-0 tabular-nums text-muted-soft">· 사진 {r.photos.length}</span>}
+          <span className="ml-auto shrink-0 tabular-nums text-muted-soft">{postedLabel(r.createdAt)}</span>
+        </div>
+
+        <h3 className="mt-2 text-base font-semibold leading-snug text-ink">{r.title}</h3>
+
+        <div className="mt-3 space-y-2">
+          {days.map((stops, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs">
+              {r.dayCount > 1 && <span className="mr-1 font-semibold text-muted">Day{i + 1}</span>}
+              {stops.length === 0 && <span className="text-muted-soft">비어 있음</span>}
+              {stops.map((s, j) => (
+                <span key={j} className="inline-flex items-center gap-1">
+                  {j > 0 && <ChevronRight aria-hidden size={12} strokeWidth={1.5} className="text-muted-soft" />}
+                  <span className="rounded-full bg-paper-soft px-2 py-0.5 text-ink-soft">{s.name ?? "장소"}</span>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
+
+        {r.body && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-muted">{r.body}</p>}
+
+        {r.themes.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {r.themes.map((t) => (
+              <span key={t} className="text-xs text-muted-soft">
+                #{t}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {(r.mine || r.dayCount > 1) && (
+          <div className="mt-3 flex items-center gap-2 border-t border-line/60 pt-3">
+            {r.mine && (
+              <span className="rounded-full border border-line px-1.5 py-px text-[10px] font-medium text-muted">내 글</span>
+            )}
+            {r.dayCount > 1 && (
+              <button
+                type="button"
+                onClick={() => setOpen(!open)}
+                aria-expanded={open}
+                className="text-xs font-medium text-muted hover:text-ink"
+              >
+                {open ? "접기" : `Day ${r.dayCount}개 모두 보기`}
+              </button>
+            )}
+            {r.mine &&
+              (confirming ? (
+                <span className="ml-auto flex items-center gap-1.5">
+                  <button type="button" onClick={() => setConfirming(false)} className="btn-glass px-3 py-1.5 text-xs">
+                    그대로
+                  </button>
+                  <button type="button" disabled={deleting} onClick={remove} className="btn-solid px-3 py-1.5 text-xs">
+                    {deleting ? "내리는 중" : "내리기"}
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirming(true)}
+                  className="ml-auto inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
+                >
+                  <Trash2 aria-hidden size={13} strokeWidth={1.5} /> 내리기
+                </button>
+              ))}
+          </div>
+        )}
+        {problem && <p className="mt-2 text-xs text-status-down">{problem}</p>}
+      </div>
+    </article>
   );
 }
 

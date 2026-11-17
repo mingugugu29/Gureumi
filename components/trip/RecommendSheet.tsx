@@ -16,7 +16,12 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { PickKind } from "@/modules/trip/recommend";
+import { formatRadius, RADIUS_OPTIONS, type PickKind } from "@/modules/trip/recommend";
+import type { TravelMode } from "@/modules/trip/travel";
+import TravelModeIcon from "./TravelModeIcon";
+
+/** 추천 시트의 이동 방식 이름 — 일정 토글(도보/차)과 같은 값, 추천에서는 오너가 고른 말로. */
+const MODE_LABEL: Record<TravelMode, string> = { walk: "뚜벅이", drive: "자차" };
 
 const KINDS: { kind: PickKind; label: string; hint: string; Icon: LucideIcon }[] = [
   { kind: "restaurant", label: "밥", hint: "평점 좋은 식당", Icon: UtensilsCrossed },
@@ -32,6 +37,12 @@ export interface RecommendSheetProps {
   busy: boolean;
   /** 샘플 후보·후보 없음 등 한 줄 안내 */
   notice: string | null;
+  /** 이동 방식 — 일정의 이동수단(도보/차)과 같은 값이다. 바꾸면 일정 이동시간도 같이 바뀐다. */
+  mode: TravelMode;
+  /** 찾을 반경(m) — RADIUS_OPTIONS[mode] 중 하나 */
+  radiusM: number;
+  onModeChange: (mode: TravelMode) => void;
+  onRadiusChange: (radiusM: number) => void;
   onPick: (kind: PickKind) => void;
   onAutoFill: () => void;
   onClose: () => void;
@@ -42,6 +53,10 @@ export default function RecommendSheet({
   stopCount,
   busy,
   notice,
+  mode,
+  radiusM,
+  onModeChange,
+  onRadiusChange,
   onPick,
   onAutoFill,
   onClose,
@@ -65,7 +80,9 @@ export default function RecommendSheet({
             <h2 id="recommend-title" className="text-lg font-semibold text-ink">
               Day{dayIndex} 추천 받기
             </h2>
-            <p className="mt-0.5 text-xs text-muted">마지막 장소(없으면 숙소) 근처에서 찾아요</p>
+            <p className="mt-0.5 text-xs text-muted">
+              마지막 장소(없으면 숙소)에서 {formatRadius(radiusM)} 안에서 찾아요
+            </p>
           </div>
           <button
             type="button"
@@ -77,8 +94,47 @@ export default function RecommendSheet({
           </button>
         </div>
 
+        {/* 이동 방식 + 거리 — 고른 뒤 아래 버튼을 누른다. 찾는 중에는 못 바꾼다(결과가 어느 반경 것인지 헷갈린다) */}
+        <div className="mt-4 space-y-2">
+          <div role="group" aria-label="이동 방식" className="grid grid-cols-2 gap-1 rounded-full border border-line bg-surface p-0.5">
+            {(Object.keys(MODE_LABEL) as TravelMode[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                disabled={busy}
+                aria-pressed={mode === m}
+                onClick={() => onModeChange(m)}
+                className={[
+                  "inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition disabled:opacity-50",
+                  mode === m ? "bg-ink text-paper" : "text-muted hover:text-ink",
+                ].join(" ")}
+              >
+                <TravelModeIcon mode={m} /> {MODE_LABEL[m]}
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="찾을 거리" className="flex gap-1.5">
+            {RADIUS_OPTIONS[mode].map((r) => (
+              <button
+                key={r}
+                type="button"
+                disabled={busy}
+                aria-pressed={radiusM === r}
+                onClick={() => onRadiusChange(r)}
+                className={[
+                  "min-h-[40px] flex-1 rounded-full border px-2 text-xs font-medium tabular-nums transition disabled:opacity-50",
+                  radiusM === r ? "border-ink bg-ink text-paper" : "border-line bg-surface text-ink hover:bg-paper",
+                ].join(" ")}
+              >
+                {formatRadius(r)}
+              </button>
+            ))}
+          </div>
+          <p className="text-[11px] text-muted-soft">일정의 이동시간도 {MODE_LABEL[mode]} 기준으로 계산해요</p>
+        </div>
+
         {/* 한 곳 고르기 */}
-        <div className="mt-4 grid grid-cols-4 gap-2">
+        <div className="mt-3 grid grid-cols-4 gap-2">
           {KINDS.map(({ kind, label, hint, Icon }) => (
             <button
               key={kind}

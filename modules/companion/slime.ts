@@ -36,6 +36,12 @@ export interface SlimeOptions {
   chewing?: boolean;
   /** 일행마다 다른 모양·색(2026-11-13). 없으면 원래 구르미(포도색 젤리). */
   style?: GurumiStyle;
+  /**
+   * 그라데이션 id 에 붙일 이 그림만의 꼬리표(2026-11-17). 영문·숫자·-·_ 만 남긴다.
+   * 같은 id 의 그라데이션이 **숨긴 영역(display:none — 다른 탭)** 에 먼저 있으면 브라우저가 그 정의를 못 써서
+   *   구르미가 하얗게 칠해졌다(오너: "일행의 구르미들이 잘 안 보여"). 그림마다 다른 id 를 쓴다.
+   */
+  uid?: string;
 }
 
 /**
@@ -161,12 +167,14 @@ export function slimeSvgMarkup(options: SlimeOptions = {}): string {
     className = "",
     chewing = false,
     style = DEFAULT_GURUMI,
+    uid = "",
   } = options;
   // 상수 표에서만 고르므로 바깥 글자가 섞이지 않는다(위 ⚠️ 주석).
   const color = colorById(style.color);
   const body = BODY_BY_SHAPE[style.shape] ?? BODY_PATH;
   // 그라데이션 id 를 색마다 다르게 — 한 화면에 여러 색 구르미가 서면 같은 id 를 서로 덮어쓴다.
-  const gel = `gurumi-gel-${color.id}`;
+  const tag = uid.replace(/[^A-Za-z0-9_-]/g, "");
+  const gel = `gurumi-gel-${color.id}${tag ? `-${tag}` : ""}`;
 
   return [
     `<svg viewBox="0 0 64 64"${className ? ` class="${className}"` : ""} role="img"${decorative ? ' aria-hidden="true"' : ""}>`,

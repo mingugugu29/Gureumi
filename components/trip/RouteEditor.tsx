@@ -107,7 +107,6 @@ import {
   Search,
   Sparkles,
   TriangleAlert,
-  Users,
 } from "lucide-react";
 import { DEFAULT_TRIP_TAB, parseTripTab, searchWithTab, TRIP_TABS, type TripTab } from "@/modules/trip/tripTab";
 import TripMap, { type TripMapGroup } from "./TripMap";
@@ -404,13 +403,26 @@ export default function RouteEditor({
    * "어느 Day 의 버튼을 눌렀는지"를 같이 기억해야 엉뚱한 날에 담긴다.
    */
   const [searchDayId, setSearchDayId] = useState<string | null>(null);
-  /** 일행 목록 시트가 열려 있는지. (V5-c) 초대 시트와 같은 이유로 열 때만 마운트한다. */
-  const [membersOpen, setMembersOpen] = useState(false);
   /**
    * 커뮤니티에 올리기 시트(2026-11-17). 올린 뒤 목록을 다시 부르도록 숫자를 하나 올린다.
    * 저장 없이 **지금 루트를 바로** 올린다(오너). 여행을 만든 사람(주최자)만 — 일행의 여행을 남이 공개하지 않게.
    */
   const [shareOpen, setShareOpen] = useState(false);
+  /**
+   * 구르미 말풍선 위에 뜨는 이름 — 내 닉네임(2026-11-17 오너: "구르미 말고 내 닉네임이 뜨게").
+   * 일행으로 참여했으면 그 이름, 아니면 마이페이지에 저장한 닉네임. 둘 다 없으면 "구르미".
+   * 기기 저장소라 첫 그림 뒤에 읽는다(서버 그림과 어긋나지 않게).
+   */
+  const [myName, setMyName] = useState<string | null>(displayName ?? null);
+  useEffect(() => {
+    if (displayName) return;
+    try {
+      const nick = readNickname(localStorage);
+      if (nick) setMyName(nick);
+    } catch {
+      /* 저장소가 막힌 브라우저 */
+    }
+  }, [displayName]);
   const [communityReload, setCommunityReload] = useState(0);
   /** 내 구르미 모양·색 — 일행 목록의 내 자리에서 정한다(일행 시트에서 바꾸면 여기도 바뀐다). */
   const [myGurumi, setMyGurumi] = useState<GurumiStyle | undefined>(() => {
@@ -1054,7 +1066,7 @@ export default function RouteEditor({
                   `modules/companion/` 을 지우면 끝난다 — 다른 기능은 이 캐릭터를 모른다. */}
               <Companion
                 view={companion}
-                name="구르미"
+                name={myName ?? "구르미"}
                 condition={sceneCondition}
                 clearLabel={gameDay && gameDay.stops.length >= 2 && can(role, "stop:vote") && !clearedDays.includes(gameDay.id) ? `Day${gameDay.dayIndex} 루트 클리어` : undefined}
                 onClear={() => { if (gameDay) setClearedDays((days) => [...days, gameDay.id]); }}
@@ -1314,37 +1326,34 @@ export default function RouteEditor({
           <div hidden={tab !== "party"}>
               {/* 일행 목록 — 권한을 보지 않는다. 같이 짜는 사람이 누군지는
                   권한이 아니라 화면의 일부다(members 라우트 주석). */}
+              {/* 2026-11-17 오너: 누르지 않아도 일행이 바로 보이게 — 목록을 탭 안에 펼치고, 아래에는 일행 초대만 */}
               {partyOn ? (
-                <div className="mt-5 grid gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() => setMembersOpen(true)}
-                    className="glass-card px-4 py-4 text-left transition active:scale-[0.99]"
-                  >
-                    <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                      <Users aria-hidden size={16} strokeWidth={1.75} />
-                      일행{members.length > 0 ? ` ${members.length}명` : ""}
-                    </span>
-                    <span className="mt-0.5 block text-xs text-muted">
-                      같이 짜는 사람을 보고, 내 구르미를 꾸며요
-                    </span>
-                  </button>
+                <>
+                  <MemberSheet
+                    inline
+                    tripId={trip.id}
+                    role={role}
+                    rolePreviewOn={!saved}
+                    onGurumiChange={setMyGurumi}
+                    stops={allStops}
+                    onLeave={(path) => {
+                      markDirection("back");
+                      router.push(path);
+                      // 서버 컴포넌트가 **쿠키 없는 상태로** 다시 판정하게 한다(JoinForm 과 같은 이유)
+                      router.refresh();
+                    }}
+                  />
                   {/* 초대 링크 관리는 주최자만 — 일행이 또 다른 일행을 부를 수 없다 */}
                   {can(role, "invite:manage") && (
                     <button
                       type="button"
                       onClick={() => setInviteOpen(true)}
-                      className="glass-card px-4 py-4 text-left transition active:scale-[0.99]"
+                      className="btn-solid mt-3 w-full px-4 py-3 text-sm"
                     >
-                      <span className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                        <Link2 aria-hidden size={16} strokeWidth={1.75} /> 일행 초대
-                      </span>
-                      <span className="mt-0.5 block text-xs text-muted">
-                        링크를 보내 같이 짤 사람을 불러요
-                      </span>
+                      <Link2 aria-hidden size={16} strokeWidth={1.75} /> 일행 초대
                     </button>
                   )}
-                </div>
+                </>
               ) : (
                 <p className="mt-5 rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted-soft">
                   여행을 저장하면 일행을 초대할 수 있어요.
@@ -1397,23 +1406,7 @@ export default function RouteEditor({
       {/* 일행 목록도 같은 이유로 셸 밖이다. 권한은 보지 않는다(모두 볼 수 있다).
           나간 뒤에는 홈으로 보낸다 — 방금 신원을 버린 사람에게 편집기를 계속
           보여주면 그 화면은 이미 남의 여행이다. */}
-      {partyOn && membersOpen && (
-        <MemberSheet
-          tripId={trip.id}
-          role={role}
-          rolePreviewOn={!saved}
-          onGurumiChange={setMyGurumi}
-          stops={allStops}
-          onLeave={(path) => {
-            setMembersOpen(false);
-            markDirection("back");
-            router.push(path);
-            // 서버 컴포넌트가 **쿠키 없는 상태로** 다시 판정하게 한다(JoinForm 과 같은 이유)
-            router.refresh();
-          }}
-          onClose={() => setMembersOpen(false)}
-        />
-      )}
+
 
       {/* 상세 시트도 셸 밖이다(다른 시트와 같은 이유).
           권한은 보지 않는다 — **모두 볼 수 있다.** 안에서 할 수 있는 일(투표·메모·빼기)만

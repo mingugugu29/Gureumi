@@ -104,7 +104,7 @@ export function buildMeContent(): HTMLElement {
 
   const body = document.createElement("div");
   body.style.cssText = "width:38px;height:38px;filter:drop-shadow(0 2px 6px rgba(74,60,99,0.45))";
-  body.innerHTML = slimeSvgMarkup({ mood: "travelling", star: false });
+  body.innerHTML = slimeSvgMarkup({ mood: "travelling", star: false, uid: `marker${Math.random().toString(36).slice(2, 8)}` });
   const svg = body.querySelector("svg");
   if (svg) {
     svg.setAttribute("width", "38");

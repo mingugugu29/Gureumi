@@ -23,7 +23,7 @@
 //   무대 자체는 `components/companion/GurumiStage.tsx` 가 그린다.
 //   🪟 2026-11-05 — 그 무대의 **하늘 면과 테두리는 걷어냈다**(오너 지시).
 //      해·구름·비만 공중에 떠 있고, 카드 안에 또 다른 상자가 생기지 않는다.
-import { Check, ShoppingBasket } from "lucide-react";
+import { Check, Cookie } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { WeatherCondition } from "@/types";
 import { POKE_LINES, pickLine, type CompanionMood, type CompanionView } from "@/modules/companion/mood";
@@ -186,12 +186,15 @@ export default function Companion({
           {snackEmoji} 간식 주기
         </button>
       )}
+      {/* 간식창고 — 아이콘만(2026-11-17 오너: "과자 아이콘으로"). 말풍선 자리가 넓어져 짧은 말은 한 줄에 든다 */}
       <button
         type="button"
         onClick={() => setBagOpen(true)}
-        className="shrink-0 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition hover:border-brand-300 hover:text-brand-700"
+        aria-label="간식창고"
+        title="간식창고"
+        className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink transition hover:border-brand-300 hover:text-brand-700"
       >
-        <ShoppingBasket aria-hidden size={13} strokeWidth={1.75} className="mr-1 inline align-[-2px]" />간식창고
+        <Cookie aria-hidden size={18} strokeWidth={1.75} />
       </button>
       {bagOpen && <GurumiBagSheet bag={bag} onClose={() => setBagOpen(false)} />}
       {fed && <span className="shrink-0 text-xs font-semibold text-brand-700">{snackEmoji} 구르미 배부름</span>}

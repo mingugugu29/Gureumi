@@ -37,7 +37,13 @@ export interface MemberSheetProps {
   onGurumiChange?: (style: GurumiStyle) => void;
   /** 나간 뒤 갈 곳을 부르는 쪽이 정한다(편집기는 router 를 들고 있다). */
   onLeave: (path: string) => void;
-  onClose: () => void;
+  /** 시트로 띄울 때만. inline 이면 쓰지 않는다. */
+  onClose?: () => void;
+  /**
+   * 시트가 아니라 **화면 안에 바로** 펼친다(2026-11-17 오너: "클릭하지 않아도 일행들을 볼 수 있게").
+   * 일행 탭에 그대로 놓이고, 닫기 버튼·어두운 배경·Esc 가 없다.
+   */
+  inline?: boolean;
 }
 
 export default function MemberSheet({
@@ -48,6 +54,7 @@ export default function MemberSheet({
   onGurumiChange,
   onLeave,
   onClose,
+  inline = false,
 }: MemberSheetProps) {
   const { members, me, loading, busy, problem, leave, setGurumi } = useMembers(tripId);
   const [pickingGurumi, setPickingGurumi] = useState(false);
@@ -80,12 +87,13 @@ export default function MemberSheet({
 
   // Esc 로 닫는다 (InviteSheet 와 같은 이유 — 일정으로 돌아가고 싶은 게 가장 흔하다)
   useEffect(() => {
+    if (inline || !onClose) return;
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onClose?.();
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, inline]);
 
   async function handleLeave() {
     const path = await leave();
@@ -100,19 +108,8 @@ export default function MemberSheet({
    */
   const canLeave = Boolean(me?.joined) && me?.role !== "owner";
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm lg:items-center"
-      onClick={onClose}
-      role="presentation"
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="일행"
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl glass-sheet p-5 pb-safe lg:max-w-lg lg:rounded-3xl lg:pb-5"
-      >
+  const body = (
+    <>
         <header className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold tracking-tightish text-ink">
@@ -122,14 +119,16 @@ export default function MemberSheet({
               이 여행을 같이 보고 있는 사람들이에요
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-paper-soft"
-          >
-            <X aria-hidden size={18} strokeWidth={1.75} />
-          </button>
+          {!inline && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="닫기"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-paper-soft"
+            >
+              <X aria-hidden size={18} strokeWidth={1.75} />
+            </button>
+          )}
         </header>
 
         {rolePreviewOn && role === "owner" && members.length > 0 && (
@@ -237,6 +236,31 @@ export default function MemberSheet({
         <p className="mt-3 text-xs text-muted-soft">
           <TriangleAlert aria-hidden size={12} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />지금은 목업이라 서버를 다시 켜면 참여 기록이 처음 상태로 돌아가요. (V4에서 저장 연결)
         </p>
+    </>
+  );
+
+  if (inline) {
+    return (
+      <section aria-label="일행" className="glass-card mt-5 p-5">
+        {body}
+      </section>
+    );
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm lg:items-center"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="일행"
+        onClick={(e) => e.stopPropagation()}
+        className="max-h-[88vh] w-full overflow-y-auto rounded-t-3xl glass-sheet p-5 pb-safe lg:max-w-lg lg:rounded-3xl lg:pb-5"
+      >
+        {body}
       </div>
     </div>
   );

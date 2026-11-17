@@ -16,6 +16,7 @@
 //
 // 📐 상자는 눈에 안 보이지만 **자리는 차지한다**(`relative`). 비·구름은 그 안에 갇힌다 —
 //    안 그러면 옆 글자 위로 비가 샌다. 그걸 걷어내려고 만든 것이라 되돌아가면 안 된다.
+import { useId } from "react";
 import { slimeSvgMarkup } from "@/modules/companion/slime";
 import type { GurumiStyle } from "@/modules/companion/gurumiStyle";
 import type { CompanionMood } from "@/modules/companion/mood";
@@ -137,6 +138,8 @@ export default function GurumiStage({
   className = "",
   label,
 }: GurumiStageProps) {
+  // 그림마다 다른 그라데이션 id — 숨긴 탭의 같은 id 때문에 하얗게 보이던 문제(slime.ts uid 주석)
+  const gelUid = useId();
   return (
     <div
       role={label ? "img" : undefined}
@@ -188,7 +191,7 @@ export default function GurumiStage({
           "absolute inset-x-[16%] bottom-0 top-[24%] block [&>svg]:h-full [&>svg]:w-full",
           eating ? "stage-chomp" : "",
         ].join(" ")}
-        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star, chewing: eating, style: gurumi }) }}
+        dangerouslySetInnerHTML={{ __html: slimeSvgMarkup({ mood, prop, star, chewing: eating, style: gurumi, uid: gelUid }) }}
       />
 
       {/* 간식 — 오른쪽 위에서 포물선으로 떨어져 입(무대 기준 가로 51%·세로 75%)으로 들어간다 */}

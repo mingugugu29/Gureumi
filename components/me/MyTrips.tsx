@@ -66,6 +66,7 @@ export default function MyTrips() {
 
   function remove(localId: string) {
     let removed = false;
+    setFailed(null); // 다시 시도해 성공하면 지난 실패 안내를 지운다(Codex 재검증)
     try {
       removed = removeLocalTrip(localStorage, localId);
       if (!removed) throw new Error("not removed");

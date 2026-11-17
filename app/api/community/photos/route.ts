@@ -1,7 +1,7 @@
 // [커뮤니티] 사진 한 장 올리기 / 올리다 뺀 사진 지우기. (2026-11-17)
 //
 // 🔒 지키는 것
-//   ① 신원은 쿠키뿐(여행을 저장한 기기). 쿠키가 없으면 올릴 수 없다 — 올릴 글도 없다.
+//   ① 신원은 쿠키뿐. 없으면 지금 발급한다(저장 없이 바로 올리기 — 처음 올리는 사람은 쿠키가 없다).
 //   ② 진짜 그림인지 파일 앞 바이트로 본다. 2MB 넘으면 거부(브라우저가 1600px 로 줄여 보낸다).
 //   ③ 파일 이름은 서버가 정한 무작위 uuid. 올린 사진은 "안 붙음"으로 기록 → 글에 안 붙이면 6시간 뒤 정리.
 //   ④ 한 사람이 안 붙은 사진을 12장 넘게 들고 있을 수 없다(남용 상한).
@@ -10,7 +10,7 @@ import { NextResponse } from "next/server";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 import { deleteMyUnattachedPhoto, sweepMyUnattached, UNATTACHED_MAX, uploadPhoto } from "@/lib/communityDb";
 import { EXT_OF, isPhotoPath, PHOTO_MAX_BYTES, sniffImage } from "@/modules/community/post";
-import { readGuestId } from "@/modules/party/guestSession";
+import { ensureGuest, readGuestId, setGuestCookie } from "@/modules/party/guestSession";
 import { communityErrorResponse, sameOriginOnly } from "../errors";
 
 export const runtime = "nodejs";
@@ -24,8 +24,8 @@ const TOO_BIG = () => NextResponse.json({ error: "사진이 너무 커요(2MB �
 export async function POST(req: Request) {
   const blocked = sameOriginOnly(req);
   if (blocked) return blocked;
-  const author = await readGuestId();
-  if (!author) return NO_GUEST();
+  const guest = await ensureGuest();
+  const author = guest.id;
 
   const limited = rateLimit(`community-photo:${clientIp(req)}`, UPLOAD_LIMIT);
   if (!limited.ok) {
@@ -61,7 +61,8 @@ export async function POST(req: Request) {
     }
     const path = `${crypto.randomUUID()}.${EXT_OF[mime]}`;
     const photo = await uploadPhoto({ author, path, bytes, contentType: mime });
-    return NextResponse.json(photo, { status: 201 });
+    const res = NextResponse.json(photo, { status: 201 });
+    return guest.fresh ? setGuestCookie(res, guest.secret) : res;
   } catch (error) {
     return communityErrorResponse(error);
   }

@@ -7,7 +7,15 @@ import { serverClient } from "./supabase";
 import { TripStoreError } from "./tripStore";
 import { PHOTO_BUCKET, type CleanPost, type SharedRouteView } from "@/modules/community/post";
 
-export type CommunityErrorCode = "unconfigured" | "not_found" | "forbidden" | "empty" | "bad_photos" | "too_many" | "failed";
+export type CommunityErrorCode =
+  | "unconfigured"
+  | "not_found"
+  | "forbidden"
+  | "empty"
+  | "bad_route"
+  | "bad_photos"
+  | "too_many"
+  | "failed";
 
 export class CommunityError extends Error {
   constructor(
@@ -27,7 +35,7 @@ function client(): SupabaseClient {
 }
 
 function failed(message: string): CommunityError {
-  for (const code of ["not_found", "forbidden", "empty", "bad_photos", "too_many"] as const) {
+  for (const code of ["not_found", "forbidden", "empty", "bad_route", "bad_photos", "too_many"] as const) {
     if (message.includes(code)) return new CommunityError(code);
   }
   // 0009 를 아직 안 넣은 DB — 함수·테이블이 없다는 오류는 "준비 전"으로 본다
@@ -119,16 +127,24 @@ export async function deleteMyUnattachedPhoto(author: string, path: string): Pro
 
 // ── 글 ───────────────────────────────────────────────────────────
 
+/** 올리는 장소 한 곳 — 0005 저장 본문과 같은 모양(place_id·분류·좌표 + 30일 표시 정보). */
+export interface SharedStopInput {
+  placeId: string;
+  category: string;
+  lat: number;
+  lng: number;
+  display: Record<string, unknown> | null;
+}
+
 export async function createSharedRoute(input: {
   author: string;
-  tripId: string;
   post: CleanPost;
+  days: SharedStopInput[][];
   photos: string[];
 }): Promise<string> {
   const { data, error } = await client().rpc("create_shared_route", {
     p_actor: input.author,
-    p_trip_id: input.tripId,
-    p_post: { ...input.post, photos: input.photos },
+    p_post: { ...input.post, days: input.days, photos: input.photos },
   });
   if (error) throw failed(error.message);
   return data as string;

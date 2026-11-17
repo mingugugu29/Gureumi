@@ -15,12 +15,12 @@ export const TITLE_MAX = 100;
 export const STOPS_PER_DAY_MAX = 50;
 export const NOTE_MAX = 1000;
 
-const CATEGORIES = ["restaurant", "cafe", "activity", "other"] as const;
+export const CATEGORIES = ["restaurant", "cafe", "activity", "other"] as const;
 const latLng = z.object({ lat: z.number().min(-90).max(90), lng: z.number().min(-180).max(180) });
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** 표시용 장소 정보. Google 콘텐츠라 DB 에는 places_cache(≤30일)로만 간다. */
-const displaySchema = z
+export const displaySchema = z
   .object({
     name: z.string().max(200).optional(),
     rating: z.number().optional(),
@@ -76,7 +76,7 @@ export const savePayloadSchema = z
 
 export type SavePayload = z.infer<typeof savePayloadSchema>;
 
-function displayOf(place: Place): SavePayload["days"][number]["stops"][number]["display"] {
+export function displayOf(place: Place): SavePayload["days"][number]["stops"][number]["display"] {
   const display = {
     name: place.name,
     rating: place.rating,

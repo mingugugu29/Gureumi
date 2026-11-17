@@ -96,6 +96,7 @@ import ProfileButton from "../shell/ProfileButton";
 import CommunityFeed from "../community/CommunityFeed";
 import ShareRouteSheet from "../community/ShareRouteSheet";
 import { readNickname } from "@/modules/profile/nickname";
+import { routeForShare } from "@/modules/community/post";
 import {
   CloudOff,
   Link2,
@@ -317,7 +318,7 @@ export default function RouteEditor({
   const [membersOpen, setMembersOpen] = useState(false);
   /**
    * 커뮤니티에 올리기 시트(2026-11-17). 올린 뒤 목록을 다시 부르도록 숫자를 하나 올린다.
-   * 올리는 건 **저장한 여행의 주최자만** — 서버가 DB 에서 루트를 뜨므로 저장 전에는 올릴 게 없다.
+   * 저장 없이 **지금 루트를 바로** 올린다(오너). 여행을 만든 사람(주최자)만 — 일행의 여행을 남이 공개하지 않게.
    */
   const [shareOpen, setShareOpen] = useState(false);
   const [communityReload, setCommunityReload] = useState(0);
@@ -1235,9 +1236,7 @@ export default function RouteEditor({
               share={
                 role !== "owner"
                   ? { reason: "여행을 만든 사람만 커뮤니티에 올릴 수 있어요" }
-                  : !saved
-                    ? { reason: "여행을 저장하면 내 루트를 사진과 함께 올릴 수 있어요" }
-                    : { onOpen: () => setShareOpen(true) }
+                  : { onOpen: () => setShareOpen(true) }
               }
             />
           )}
@@ -1314,15 +1313,11 @@ export default function RouteEditor({
         />
       )}
 
-      {/* 커뮤니티 올리기 시트도 셸 밖. 저장한 여행의 주최자만(서버가 한 번 더 본다). */}
-      {shareOpen && saved && role === "owner" && (
+      {/* 커뮤니티 올리기 시트도 셸 밖. 주최자만. */}
+      {shareOpen && role === "owner" && (
         <ShareRouteSheet
-          tripId={saved.id}
           defaultTitle={trip.title}
-          days={trip.days.map((d) => ({
-            dayIndex: d.dayIndex,
-            names: sortStops([...d.stops]).map((s) => s.place.name ?? "장소"),
-          }))}
+          route={routeForShare(trip.days)}
           authorName={(typeof window !== "undefined" && readNickname(localStorage)) || displayName || "익명"}
           onPosted={() => {
             setShareOpen(false);

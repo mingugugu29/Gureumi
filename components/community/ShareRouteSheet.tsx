@@ -3,8 +3,8 @@
 // [커뮤니티] 내 여행 루트를 사진과 함께 올리기. (2026-11-17 오너: "루트를 올릴 때 사진도 같이")
 //
 // 흐름: 사진을 고르면 바로 줄여서(resizePhoto) 한 장씩 서버에 올린다 → 글 올리기에는 사진 **경로만** 보낸다.
-//   루트(장소 순서)는 보내지 않는다 — 서버가 **마지막으로 저장한** 여행에서 직접 뜬다(0009).
-//   그래서 화면에도 "저장한 루트가 올라가요"라고 적는다.
+//   루트는 **지금 화면의 루트**를 그대로 보낸다(2026-11-17 오너: 저장 말고 바로 올리기). 올린 뒤 여행을 고쳐도 글은 그대로.
+//   예시·샘플 장소(가짜 가게)는 빼고 올린다 — 몇 곳 뺐는지 시트에 적는다.
 // 올리지 않고 닫으면 올려 둔 사진을 지운다(서버도 6시간 뒤 정리하지만, 바로 치우는 게 깔끔하다).
 // 시트는 다른 시트들과 같은 이유로 PageShell 밖에 둔다(position:fixed).
 import { useEffect, useRef, useState } from "react";
@@ -19,6 +19,7 @@ import {
 } from "@/modules/community/post";
 import { resizePhoto } from "@/modules/community/resizePhoto";
 import { COMMUNITY_THEMES, type CommunityTheme } from "@/modules/community/sampleRoutes";
+import type { SharedStopPayload } from "@/modules/community/post";
 
 interface PhotoSlot {
   key: string;
@@ -29,10 +30,9 @@ interface PhotoSlot {
 }
 
 export interface ShareRouteSheetProps {
-  tripId: string;
   defaultTitle: string;
-  /** 미리보기 — Day 별 장소 이름(화면에 보이는 지금 값. 실제로는 저장한 값이 올라간다) */
-  days: { dayIndex: number; names: string[] }[];
+  /** 올릴 루트(routeForShare) — Day 별 장소 + 미리보기 이름 + 뺀 가짜 장소 수 */
+  route: { days: SharedStopPayload[][]; names: string[][]; skipped: number };
   authorName: string;
   onPosted: () => void;
   onClose: () => void;
@@ -48,9 +48,8 @@ async function errorOf(res: Response, fallback: string): Promise<string> {
 }
 
 export default function ShareRouteSheet({
-  tripId,
   defaultTitle,
-  days,
+  route,
   authorName,
   onPosted,
   onClose,
@@ -127,7 +126,8 @@ export default function ShareRouteSheet({
 
   const uploading = photos.some((p) => p.state === "uploading");
   const check = checkPost({ title, region, themes, body, authorName });
-  const canSubmit = !busy && !uploading && agreed && !("error" in check);
+  const stopCount = route.days.reduce((n, d) => n + d.length, 0);
+  const canSubmit = !busy && !uploading && agreed && stopCount > 0 && !("error" in check);
 
   async function submit() {
     if (!canSubmit) return;
@@ -138,7 +138,7 @@ export default function ShareRouteSheet({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tripId,
+          days: route.days,
           title,
           region,
           themes,
@@ -161,8 +161,6 @@ export default function ShareRouteSheet({
     }
   }
 
-  const stopCount = days.reduce((n, d) => n + d.names.length, 0);
-
   return (
     <div
       role="dialog"
@@ -181,7 +179,7 @@ export default function ShareRouteSheet({
               커뮤니티에 올리기
             </h2>
             <p className="mt-0.5 text-xs text-muted">
-              마지막으로 <strong className="font-medium text-ink-soft">저장한</strong> 루트가 올라가요 · 누구나 볼 수 있어요
+              지금 루트가 그대로 올라가요 · 누구나 볼 수 있어요
             </p>
           </div>
           <button
@@ -198,16 +196,26 @@ export default function ShareRouteSheet({
         {/* 루트 미리보기 */}
         <div className="glass-card mt-4 p-3">
           <p className="text-xs font-semibold text-muted">
-            루트 · Day {days.length}개 · {stopCount}곳
+            루트 · Day {route.names.length}개 · {stopCount}곳
           </p>
           <div className="mt-2 space-y-1.5">
-            {days.map((d) => (
-              <p key={d.dayIndex} className="text-xs leading-relaxed text-ink-soft">
-                {days.length > 1 && <span className="mr-1 font-semibold text-muted">Day{d.dayIndex}</span>}
-                {d.names.length > 0 ? d.names.join(" → ") : <span className="text-muted-soft">비어 있음</span>}
+            {route.names.map((names, i) => (
+              <p key={i} className="text-xs leading-relaxed text-ink-soft">
+                {route.names.length > 1 && <span className="mr-1 font-semibold text-muted">Day{i + 1}</span>}
+                {names.length > 0 ? names.join(" → ") : <span className="text-muted-soft">비어 있음</span>}
               </p>
             ))}
           </div>
+          {route.skipped > 0 && (
+            <p className="mt-2 text-[11px] text-muted-soft">
+              예시·샘플 장소 {route.skipped}곳은 실제 가게가 아니라서 빼고 올려요
+            </p>
+          )}
+          {stopCount === 0 && (
+            <p className="mt-2 text-xs text-status-down">
+              올릴 수 있는 장소가 없어요. 검색이나 추천으로 실제 장소를 담아 주세요
+            </p>
+          )}
         </div>
 
         {/* 사진 */}

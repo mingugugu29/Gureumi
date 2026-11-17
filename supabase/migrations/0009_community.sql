@@ -8,12 +8,17 @@
 --   · 모든 접근은 서버 라우트의 service_role 로만. RLS 는 켜고 정책은 만들지 않는다(deny-by-default).
 --   · 함수는 security invoker, 실행 권한은 service_role 에게만.
 --   · 신원(공개 guest id `p_…`)은 서버가 httpOnly 쿠키에서 읽은 값만 넘어온다.
---   · 0006 에 기대지 않는다(아직 적용 안 된 곳이 있다) — 주최자 판정은 0004 테이블을 직접 본다.
+--   · 0006 에 기대지 않는다(아직 적용 안 된 곳이 있다). 0001 의 places·places_cache 만 쓴다.
+--
+-- 📈 2026-11-17 오너: "저장 말고 커뮤니티에 바로 올리기" — 여행을 저장하지 않아도 올린다.
+--   글은 여행과 떨어진 **스냅샷**이다(올린 뒤 여행을 고쳐도 글은 그대로). 그래서 여행 주인 판정이 없다 —
+--   글은 쓴 사람(기기 쿠키)의 것이다. 로그인은 다음 단계: author_user_id 칸을 미리 둔다.
 --
 -- 🔒 Codex 계획 검증(2026-11-17) 반영
---   ① 루트 스냅샷은 **서버가 DB 의 저장된 여행에서 직접** 만든다. 브라우저가 보낸 장소 목록·이름을 믿지 않는다
---      → 남의 여행을 올리거나, Google 표시 정보를 영구 저장으로 밀어 넣는 길이 없다.
---      스냅샷에는 place_id 만 남긴다(영구 보관 허용). 이름은 읽을 때 places_cache(≤30일)에서만 붙인다.
+--   ① 장소는 0005 save_trip_snapshot 과 같은 규칙으로만 들어간다: place_id·분류·좌표는 places(영구 허용),
+--      표시 정보(이름 등)는 places_cache 에 **처음 한 번만**(on conflict do nothing, 30일). 스냅샷 본체에는 place_id 만.
+--      이름은 읽을 때 만료 안 된 places_cache 에서만 붙인다.
+--      가짜 장소(예시 mock_ / 추천 샘플 sample_)는 받지 않는다 — 공개 글에 없는 가게가 실리면 안 된다.
 --   ② 사진은 올릴 때마다 community_photos 에 "누가 올렸고 아직 어느 글에도 안 붙었다"를 남긴다.
 --      글에는 **내가 올렸고 아직 안 붙은** 사진만 붙일 수 있다(남의 사진·다른 글 사진 재사용 불가).
 --      안 붙은 채 오래된 사진은 서버가 지운다(업로드 라우트가 그 사람 것부터 정리).
@@ -24,9 +29,9 @@
 -- ──────────────────────────────────────────────────────────────
 create table if not exists shared_routes (
   id               uuid primary key default gen_random_uuid(),
-  -- 원래 여행. 여행을 지워도 올린 글은 남는다(올린 순간의 스냅샷이다).
-  trip_id          uuid references trips(id) on delete set null,
-  author_guest_id  text not null,
+  -- 쓴 사람. 지금은 기기 쿠키의 공개 id(p_…). 로그인이 붙으면 author_user_id 를 채운다(이 기기 글을 계정으로 옮기기).
+  author_guest_id  text,
+  author_user_id   uuid references auth.users(id) on delete cascade,
   -- 표시용 닉네임(권한 근거 아님). 올린 순간의 이름을 남긴다 — 일행 목록과 달리 글은 혼자 쓴 것이다.
   author_name      text not null,
   title            text not null,
@@ -40,6 +45,7 @@ create table if not exists shared_routes (
   hidden           boolean not null default false,
   created_at       timestamptz not null default now(),
 
+  constraint shared_routes_author_present check (author_guest_id is not null or author_user_id is not null),
   constraint shared_routes_author_name_len check (char_length(btrim(author_name)) between 1 and 12),
   constraint shared_routes_title_len  check (char_length(btrim(title)) between 1 and 60),
   constraint shared_routes_region_len check (char_length(btrim(region)) between 1 and 30),
@@ -85,51 +91,69 @@ on conflict (id) do update
       allowed_mime_types = excluded.allowed_mime_types;
 
 -- ──────────────────────────────────────────────────────────────
--- 4) create_shared_route — 저장된 여행에서 루트를 떠서 올린다 (한 트랜잭션)
+-- 4) create_shared_route — 화면의 루트를 바로 올린다 (한 트랜잭션)
 -- ──────────────────────────────────────────────────────────────
--- p_post: { authorName, title, region, themes[], body, photos[] (경로, 순서대로) }
--- 오류(raise, errcode P0001): not_found · forbidden · empty · bad_photos · too_many
-create or replace function create_shared_route(p_actor text, p_trip_id uuid, p_post jsonb)
+-- p_post: { authorName, title, region, themes[], body, photos[] (경로, 순서대로),
+--           days: [[{placeId, category, lat, lng, display|null}, …], …] }
+-- 길이·모양은 서버 라우트(zod)가 먼저 보고, 여기서 한 번 더 본다.
+-- 오류(raise, errcode P0001): empty · bad_route · bad_photos · too_many
+create or replace function create_shared_route(p_actor text, p_post jsonb)
 returns uuid
 language plpgsql
 set search_path = public
 as $$
 declare
-  v_owner   text;
-  v_route   jsonb;
-  v_days    int;
-  v_stops   int;
+  v_day     jsonb;
+  v_stop    jsonb;
+  v_ids     jsonb;
+  v_route   jsonb := '[]'::jsonb;
+  v_days    int := 0;
+  v_stops   int := 0;
+  v_now     timestamptz := now();
   v_photos  text[];
   v_found   int;
   v_id      uuid;
 begin
-  select owner_guest_id into v_owner from trips where id = p_trip_id for share;
-  if not found then
-    raise exception 'not_found' using errcode = 'P0001';
-  end if;
-  -- 주최자만 — 0005 save_trip_snapshot 의 v_is_owner 와 같은 판정(0006 trip_role 에 기대지 않는다)
-  if not (v_owner = p_actor or exists (
-    select 1 from trip_members m where m.trip_id = p_trip_id and m.guest_id = p_actor and m.role = 'owner'
-  )) then
-    raise exception 'forbidden' using errcode = 'P0001';
-  end if;
-
   -- 하루 10개까지(도배 방지 — 메모리 레이트리밋은 서버 인스턴스마다 따로라 DB 에서 한 번 더)
   if (select count(*) from shared_routes
-       where author_guest_id = p_actor and created_at > now() - interval '1 day') >= 10 then
+       where author_guest_id = p_actor and created_at > v_now - interval '1 day') >= 10 then
     raise exception 'too_many' using errcode = 'P0001';
   end if;
 
-  -- 루트: Day 순서대로, Day 안은 sort_key 순서. 빈 Day 는 빈 배열로 남긴다(Day 번호가 밀리지 않게).
-  select coalesce(jsonb_agg(day_places order by day_index), '[]'::jsonb), count(*)
-    into v_route, v_days
-    from (
-      select d.day_index,
-             coalesce((select jsonb_agg(s.place_id order by s.sort_key, s.id) from stops s where s.day_id = d.id),
-                      '[]'::jsonb) as day_places
-        from days d where d.trip_id = p_trip_id
-    ) x;
-  select count(*) into v_stops from stops s join days d on d.id = s.day_id where d.trip_id = p_trip_id;
+  if coalesce(jsonb_typeof(p_post->'days'), '') <> 'array' or jsonb_array_length(p_post->'days') not between 1 and 30 then
+    raise exception 'bad_route' using errcode = 'P0001';
+  end if;
+
+  for v_day in select value from jsonb_array_elements(p_post->'days') loop
+    if jsonb_typeof(v_day) <> 'array' or jsonb_array_length(v_day) > 50 then
+      raise exception 'bad_route' using errcode = 'P0001';
+    end if;
+    v_ids := '[]'::jsonb;
+    for v_stop in select value from jsonb_array_elements(v_day) loop
+      if coalesce(v_stop->>'placeId', '') = '' or char_length(v_stop->>'placeId') > 300
+         or (v_stop->>'placeId') ~ '^(mock_|sample_)'
+         or coalesce(v_stop->>'category', '') not in ('restaurant', 'cafe', 'activity', 'other')
+         or coalesce(jsonb_typeof(v_stop->'lat'), '') <> 'number' or coalesce(jsonb_typeof(v_stop->'lng'), '') <> 'number'
+         or abs((v_stop->>'lat')::double precision) > 90 or abs((v_stop->>'lng')::double precision) > 180 then
+        raise exception 'bad_route' using errcode = 'P0001';
+      end if;
+      -- 0005 와 같은 규칙: place_id 는 영구, 좌표·분류는 처음 본 값, 표시 정보는 처음 한 번만 30일
+      insert into places (place_id, category, geom)
+      values (v_stop->>'placeId', v_stop->>'category',
+              st_setsrid(st_makepoint((v_stop->>'lng')::double precision, (v_stop->>'lat')::double precision), 4326)::geography)
+      on conflict (place_id) do nothing;
+      if coalesce(jsonb_typeof(v_stop->'display'), '') = 'object' then
+        insert into places_cache (place_id, payload, fetched_at, expires_at)
+        values (v_stop->>'placeId', v_stop->'display', v_now, v_now + interval '30 days')
+        on conflict (place_id) do nothing;
+      end if;
+      v_ids := v_ids || to_jsonb(v_stop->>'placeId');
+      v_stops := v_stops + 1;
+    end loop;
+    -- 빈 Day 도 빈 배열로 남긴다(Day 번호가 밀리지 않게)
+    v_route := v_route || jsonb_build_array(v_ids);
+    v_days := v_days + 1;
+  end loop;
   if v_stops = 0 then
     raise exception 'empty' using errcode = 'P0001';
   end if;
@@ -152,9 +176,9 @@ begin
     end if;
   end if;
 
-  insert into shared_routes (trip_id, author_guest_id, author_name, title, region, themes, body,
+  insert into shared_routes (author_guest_id, author_name, title, region, themes, body,
                              route, day_count, stop_count)
-  values (p_trip_id, p_actor,
+  values (p_actor,
           btrim(p_post->>'authorName'), btrim(p_post->>'title'), btrim(p_post->>'region'),
           coalesce((select array_agg(t) from jsonb_array_elements_text(coalesce(p_post->'themes', '[]'::jsonb)) t), '{}'),
           coalesce(p_post->>'body', ''),
@@ -219,7 +243,7 @@ as $$
   ) x;
 $$;
 
-revoke all on function create_shared_route(text, uuid, jsonb) from public, anon, authenticated;
+revoke all on function create_shared_route(text, jsonb) from public, anon, authenticated;
 revoke all on function list_shared_routes(text, int) from public, anon, authenticated;
-grant execute on function create_shared_route(text, uuid, jsonb) to service_role;
+grant execute on function create_shared_route(text, jsonb) to service_role;
 grant execute on function list_shared_routes(text, int) to service_role;

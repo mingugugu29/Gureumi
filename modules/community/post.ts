@@ -5,6 +5,9 @@
 import { cleanText } from "@/modules/party/text";
 import { NICKNAME_FALLBACK, normalizeNickname } from "@/modules/party/identity";
 import { COMMUNITY_THEMES, type CommunityTheme } from "./sampleRoutes";
+import { displayOf } from "@/modules/trip/tripRows";
+import { sortStops } from "@/modules/trip/reorder";
+import type { Day } from "@/types";
 
 export const TITLE_MAX = 60;
 export const REGION_MAX = 30;
@@ -89,6 +92,54 @@ export const EXT_OF = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "
 /** 버킷 안 사진 경로 모양 — 무작위 uuid + 확장자(0009 community_photos_path_shape 와 같다). */
 export function isPhotoPath(path: unknown): path is string {
   return typeof path === "string" && /^[0-9a-f-]{36}\.(jpg|png|webp)$/.test(path);
+}
+
+/** 가짜 장소 — 예시 여행(mock_)과 키 없을 때의 추천 샘플(sample_). 공개 글에 실리면 안 된다. */
+export function isFakePlaceId(placeId: string): boolean {
+  return /^(mock_|sample_)/.test(placeId);
+}
+
+export interface SharedStopPayload {
+  placeId: string;
+  category: "restaurant" | "cafe" | "activity" | "other";
+  lat: number;
+  lng: number;
+  display: ReturnType<typeof displayOf>;
+}
+
+/**
+ * 화면의 Day 들 → 올릴 루트(Day 순서, Day 안은 sortKey 순서). 가짜 장소는 빼고 몇 곳 뺐는지 센다.
+ * 미리보기 이름도 같이 — 시트가 "이렇게 올라가요"를 보여 준다.
+ */
+export function routeForShare(days: readonly Day[]): {
+  days: SharedStopPayload[][];
+  names: string[][];
+  skipped: number;
+} {
+  let skipped = 0;
+  const ordered = [...days].sort((a, b) => a.dayIndex - b.dayIndex);
+  const kept = ordered.map((d) =>
+    sortStops([...d.stops]).filter((s) => {
+      if (isFakePlaceId(s.place.placeId)) {
+        skipped += 1;
+        return false;
+      }
+      return true;
+    }),
+  );
+  return {
+    days: kept.map((stops) =>
+      stops.map((s) => ({
+        placeId: s.place.placeId,
+        category: s.place.category,
+        lat: s.place.location.lat,
+        lng: s.place.location.lng,
+        display: displayOf(s.place),
+      })),
+    ),
+    names: kept.map((stops) => stops.map((s) => s.place.name ?? "장소")),
+    skipped,
+  };
 }
 
 /** 화면에 보이는 올린 글. 서버 목록 응답과 같은 모양. */

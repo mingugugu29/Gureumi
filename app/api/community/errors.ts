@@ -7,6 +7,7 @@ const STATUS: Record<CommunityErrorCode, number> = {
   not_found: 404,
   forbidden: 403,
   empty: 400,
+  bad_route: 400,
   bad_photos: 400,
   too_many: 429,
   failed: 500,
@@ -14,9 +15,10 @@ const STATUS: Record<CommunityErrorCode, number> = {
 
 const MESSAGE: Record<CommunityErrorCode, string> = {
   unconfigured: "커뮤니티 서버가 아직 준비 전이에요.",
-  not_found: "여행을 찾을 수 없어요. 먼저 저장해 주세요.",
-  forbidden: "여행을 만든 사람만 커뮤니티에 올릴 수 있어요.",
-  empty: "장소를 담고 저장한 뒤에 올려 주세요.",
+  not_found: "찾을 수 없어요.",
+  forbidden: "올릴 수 없어요.",
+  empty: "장소를 한 곳 이상 담은 뒤 올려 주세요.",
+  bad_route: "루트를 읽지 못했어요. 새로고침한 뒤 다시 해 주세요.",
   bad_photos: "사진을 다시 골라 주세요.",
   too_many: "오늘은 더 올릴 수 없어요. 내일 다시 올려 주세요.",
   failed: "잠시 뒤 다시 시도해 주세요.",

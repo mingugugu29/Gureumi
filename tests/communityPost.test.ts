@@ -11,6 +11,9 @@ import {
   TITLE_MAX,
 } from "@/modules/community/post";
 import { fitSize } from "@/modules/community/resizePhoto";
+import { isFakePlaceId, routeForShare } from "@/modules/community/post";
+import type { Day } from "@/types";
+import { makePlace, makeStop } from "./helpers";
 
 const base = { title: "전주 1박2일", region: "전주", themes: ["맛집"], body: "좋았어요", authorName: "구름" };
 
@@ -88,5 +91,47 @@ describe("postedLabel", () => {
   it("하루 넘으면 날짜, 이상한 값이면 빈칸", () => {
     expect(postedLabel(new Date(now - 3 * 86400_000).toISOString(), now)).toMatch(/^11\.1[34]$/);
     expect(postedLabel("nope", now)).toBe("");
+  });
+});
+
+describe("routeForShare — 저장 없이 바로 올릴 루트", () => {
+  const day = (dayIndex: number, stops: Day["stops"]): Day => ({
+    id: `d${dayIndex}`,
+    tripId: "t",
+    dayIndex,
+    date: null,
+    memo: null,
+    totalDistM: null,
+    stops,
+  });
+  const real = (id: string, key: number, name: string) =>
+    makeStop(id, key, { place: makePlace({ placeId: `ChIJ_${id}`, name, location: { lat: 35.8, lng: 127.1 } }) });
+
+  it("Day 순서·sortKey 순서로, 가짜 장소는 빼고 센다", () => {
+    const out = routeForShare([
+      day(2, [real("c", 1, "카페")]),
+      day(1, [
+        real("b", 2, "둘째"),
+        makeStop("m", 0, { place: makePlace({ placeId: "mock_d1_1", name: "예시" }) }),
+        real("a", 1, "첫째"),
+        makeStop("s", 3, { place: makePlace({ placeId: "sample_37_127_1000_cafe_1", name: "샘플" }) }),
+      ]),
+    ]);
+    expect(out.names).toEqual([["첫째", "둘째"], ["카페"]]);
+    expect(out.days[0].map((s) => s.placeId)).toEqual(["ChIJ_a", "ChIJ_b"]);
+    expect(out.days[0][0]).toMatchObject({ lat: 35.8, lng: 127.1, category: "restaurant" });
+    expect(out.days[0][0].display).toMatchObject({ name: "첫째" });
+    expect(out.skipped).toBe(2);
+  });
+
+  it("빈 Day 도 자리를 지킨다", () => {
+    const out = routeForShare([day(1, []), day(2, [real("x", 1, "X")])]);
+    expect(out.days.map((d) => d.length)).toEqual([0, 1]);
+  });
+
+  it("isFakePlaceId", () => {
+    expect(isFakePlaceId("mock_day_1_1")).toBe(true);
+    expect(isFakePlaceId("sample_x")).toBe(true);
+    expect(isFakePlaceId("ChIJabc")).toBe(false);
   });
 });

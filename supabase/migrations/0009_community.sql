@@ -15,9 +15,10 @@
 --   글은 쓴 사람(기기 쿠키)의 것이다. 로그인은 다음 단계: author_user_id 칸을 미리 둔다.
 --
 -- 🔒 Codex 계획 검증(2026-11-17) 반영
---   ① 장소는 0005 save_trip_snapshot 과 같은 규칙으로만 들어간다: place_id·분류·좌표는 places(영구 허용),
---      표시 정보(이름 등)는 places_cache 에 **처음 한 번만**(on conflict do nothing, 30일). 스냅샷 본체에는 place_id 만.
---      이름은 읽을 때 만료 안 된 places_cache 에서만 붙인다.
+--   ① 장소: place_id·분류·좌표는 places(영구 허용, 처음 본 값). 스냅샷 본체(route)에는 place_id 만.
+--      🔒 Codex 결과 검증: 익명 글이 보낸 이름을 **공용 places_cache 에 쓰지 않는다** — 쓰면 거짓 이름이
+--      30일 동안 다른 여행·다른 글에도 퍼진다. 대신 이 글 안에만(route_names) 두고 **30일 뒤 지운다**
+--      (Google 표시 정보 30일 규칙). 목록은 글의 이름 → 없으면 만료 안 된 places_cache 순으로 붙인다.
 --      가짜 장소(예시 mock_ / 추천 샘플 sample_)는 받지 않는다 — 공개 글에 없는 가게가 실리면 안 된다.
 --   ② 사진은 올릴 때마다 community_photos 에 "누가 올렸고 아직 어느 글에도 안 붙었다"를 남긴다.
 --      글에는 **내가 올렸고 아직 안 붙은** 사진만 붙일 수 있다(남의 사진·다른 글 사진 재사용 불가).
@@ -40,6 +41,8 @@ create table if not exists shared_routes (
   body             text not null default '',
   -- Day 별 place_id 순서: [["ChIJ…","ChIJ…"], ["ChIJ…"]]
   route            jsonb not null,
+  -- 올린 사람이 보던 장소 이름 [["이름",…],…] — 표시용, 30일 뒤 null(create_shared_route 가 지운다)
+  route_names      jsonb,
   day_count        int not null,
   stop_count       int not null,
   hidden           boolean not null default false,
@@ -106,7 +109,9 @@ declare
   v_day     jsonb;
   v_stop    jsonb;
   v_ids     jsonb;
+  v_names   jsonb;
   v_route   jsonb := '[]'::jsonb;
+  v_route_names jsonb := '[]'::jsonb;
   v_days    int := 0;
   v_stops   int := 0;
   v_now     timestamptz := now();
@@ -114,6 +119,10 @@ declare
   v_found   int;
   v_id      uuid;
 begin
+  -- 30일 지난 글의 장소 이름을 지운다(따로 도는 정리 작업이 없어서, 글이 올라올 때마다 한 번씩)
+  update shared_routes set route_names = null
+   where route_names is not null and created_at < v_now - interval '30 days';
+
   -- 하루 10개까지(도배 방지 — 메모리 레이트리밋은 서버 인스턴스마다 따로라 DB 에서 한 번 더)
   if (select count(*) from shared_routes
        where author_guest_id = p_actor and created_at > v_now - interval '1 day') >= 10 then
@@ -129,6 +138,7 @@ begin
       raise exception 'bad_route' using errcode = 'P0001';
     end if;
     v_ids := '[]'::jsonb;
+    v_names := '[]'::jsonb;
     for v_stop in select value from jsonb_array_elements(v_day) loop
       if coalesce(v_stop->>'placeId', '') = '' or char_length(v_stop->>'placeId') > 300
          or (v_stop->>'placeId') ~ '^(mock_|sample_)'
@@ -137,21 +147,18 @@ begin
          or abs((v_stop->>'lat')::double precision) > 90 or abs((v_stop->>'lng')::double precision) > 180 then
         raise exception 'bad_route' using errcode = 'P0001';
       end if;
-      -- 0005 와 같은 규칙: place_id 는 영구, 좌표·분류는 처음 본 값, 표시 정보는 처음 한 번만 30일
+      -- place_id 는 영구, 좌표·분류는 처음 본 값. 표시 정보는 공용 캐시에 쓰지 않는다(위 ①).
       insert into places (place_id, category, geom)
       values (v_stop->>'placeId', v_stop->>'category',
               st_setsrid(st_makepoint((v_stop->>'lng')::double precision, (v_stop->>'lat')::double precision), 4326)::geography)
       on conflict (place_id) do nothing;
-      if coalesce(jsonb_typeof(v_stop->'display'), '') = 'object' then
-        insert into places_cache (place_id, payload, fetched_at, expires_at)
-        values (v_stop->>'placeId', v_stop->'display', v_now, v_now + interval '30 days')
-        on conflict (place_id) do nothing;
-      end if;
       v_ids := v_ids || to_jsonb(v_stop->>'placeId');
+      v_names := v_names || to_jsonb(left(coalesce(v_stop->'display'->>'name', ''), 200));
       v_stops := v_stops + 1;
     end loop;
     -- 빈 Day 도 빈 배열로 남긴다(Day 번호가 밀리지 않게)
     v_route := v_route || jsonb_build_array(v_ids);
+    v_route_names := v_route_names || jsonb_build_array(v_names);
     v_days := v_days + 1;
   end loop;
   if v_stops = 0 then
@@ -177,12 +184,12 @@ begin
   end if;
 
   insert into shared_routes (author_guest_id, author_name, title, region, themes, body,
-                             route, day_count, stop_count)
+                             route, route_names, day_count, stop_count)
   values (p_actor,
           btrim(p_post->>'authorName'), btrim(p_post->>'title'), btrim(p_post->>'region'),
           coalesce((select array_agg(t) from jsonb_array_elements_text(coalesce(p_post->'themes', '[]'::jsonb)) t), '{}'),
           coalesce(p_post->>'body', ''),
-          v_route, v_days, v_stops)
+          v_route, v_route_names, v_days, v_stops)
   returning id into v_id;
 
   update community_photos c
@@ -223,8 +230,12 @@ as $$
           select coalesce(jsonb_agg(jsonb_build_object(
                    'placeId', pid.value,
                    'category', p.category,
-                   'name', (select c.payload->>'name' from places_cache c
-                             where c.place_id = pid.value and c.expires_at > now())
+                   -- 글의 이름(30일 안) → 없으면 만료 안 된 공용 캐시
+                   'name', coalesce(
+                     case when r.created_at > now() - interval '30 days'
+                          then nullif(r.route_names->(day.ord::int - 1)->>(pid.ord::int - 1), '') end,
+                     (select c.payload->>'name' from places_cache c
+                       where c.place_id = pid.value and c.expires_at > now()))
                  ) order by pid.ord), '[]'::jsonb)
             from jsonb_array_elements_text(day.value) with ordinality as pid(value, ord)
             left join places p on p.place_id = pid.value

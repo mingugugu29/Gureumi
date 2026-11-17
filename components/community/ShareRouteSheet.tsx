@@ -64,12 +64,15 @@ export default function ShareRouteSheet({
   const [problem, setProblem] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const posted = useRef(false);
+  /** 시트가 닫혔는가 — 닫힌 뒤 끝난 업로드는 정리 목록에 없으니 그 자리에서 지운다(Codex 결과 검증). */
+  const closed = useRef(false);
   const photosRef = useRef(photos);
   photosRef.current = photos;
 
   // 닫을 때: 미리보기 URL 풀기 + 올리지 않았으면 올려 둔 사진 지우기
   useEffect(() => {
     return () => {
+      closed.current = true;
       for (const p of photosRef.current) {
         URL.revokeObjectURL(p.preview);
         if (!posted.current && p.path) {
@@ -104,8 +107,13 @@ export default function ShareRouteSheet({
           continue;
         }
         const data = (await res.json()) as { path: string };
-        // 기다리는 사이 사진을 뺐으면 서버에서도 지운다
-        if (!photosRef.current.some((p) => p.key === slot.key)) {
+        if (posted.current) {
+          // 글은 이미 올라갔다(이 사진 없이) — 붙지 않을 사진이니 지운다
+          void fetch(`/api/community/photos?path=${encodeURIComponent(data.path)}`, { method: "DELETE" });
+          continue;
+        }
+        // 기다리는 사이 사진을 뺐거나 시트를 닫았으면 서버에서도 지운다
+        if (closed.current || !photosRef.current.some((p) => p.key === slot.key)) {
           void fetch(`/api/community/photos?path=${encodeURIComponent(data.path)}`, { method: "DELETE" });
           continue;
         }
@@ -117,6 +125,8 @@ export default function ShareRouteSheet({
   }
 
   function removePhoto(key: string) {
+    // 올리는 중에는 못 뺀다 — 서버가 지금 이 사진을 글에 붙이는 중일 수 있다
+    if (busy) return;
     const p = photosRef.current.find((x) => x.key === key);
     if (!p) return;
     URL.revokeObjectURL(p.preview);
@@ -246,6 +256,7 @@ export default function ShareRouteSheet({
                 )}
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => removePhoto(p.key)}
                   aria-label="사진 빼기"
                   className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-full bg-black/55 text-white"

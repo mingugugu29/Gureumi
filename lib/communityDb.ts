@@ -76,12 +76,21 @@ export async function sweepMyUnattached(author: string, now: number = Date.now()
   const stale = rows.filter((r) => now - new Date(r.created_at).getTime() > UNATTACHED_TTL_MS).map((r) => r.path);
   let removed = 0;
   if (stale.length > 0) {
-    // 파일을 먼저 지운다 — 줄을 먼저 지우면, 파일 삭제가 실패했을 때 어떤 파일이었는지 잃는다
-    const { error: rmErr } = await sb.storage.from(PHOTO_BUCKET).remove(stale);
-    if (!rmErr) {
-      await sb.from("community_photos").delete().in("path", stale).eq("author_guest_id", author).is("route_id", null);
-      removed = stale.length;
+    // 🔒 줄을 **먼저, 조건부로** 지운다(Codex 결과 검증). 그 사이 글에 붙은 사진(route_id 생김)은 안 지워진다 →
+    //   지워진 줄의 파일만 지운다. 파일 삭제가 실패하면 주인 없는 파일이 남지만, 올린 글의 사진이 사라지지는 않는다.
+    const { data: gone } = await sb
+      .from("community_photos")
+      .delete()
+      .in("path", stale)
+      .eq("author_guest_id", author)
+      .is("route_id", null)
+      .select("path");
+    const paths = ((gone ?? []) as { path: string }[]).map((g) => g.path);
+    if (paths.length > 0) {
+      const { error: rmErr } = await sb.storage.from(PHOTO_BUCKET).remove(paths);
+      if (rmErr) console.error("[community] 사진 파일 정리 실패", rmErr.message);
     }
+    removed = paths.length;
   }
   return rows.length - removed;
 }
@@ -110,18 +119,19 @@ export async function uploadPhoto(input: {
 /** 올리다 뺀 사진 — 내 것이고 아직 안 붙은 것만 지운다. */
 export async function deleteMyUnattachedPhoto(author: string, path: string): Promise<boolean> {
   const sb = client();
+  // 🔒 확인·삭제를 한 문장으로(Codex 결과 검증): 글 올리기(create_shared_route)가 이 줄을 잠그고 붙이는 중이면
+  //   이 delete 는 기다렸다가, 붙은 뒤에는 route_id 조건에 걸려 아무것도 안 지운다 → 올린 글의 사진은 안전하다.
   const { data, error } = await sb
     .from("community_photos")
-    .select("path")
+    .delete()
     .eq("path", path)
     .eq("author_guest_id", author)
     .is("route_id", null)
-    .maybeSingle();
+    .select("path");
   if (error) throw failed(error.message);
-  if (!data) return false;
+  if (!data || data.length === 0) return false;
   const { error: rmErr } = await sb.storage.from(PHOTO_BUCKET).remove([path]);
-  if (rmErr) throw failed(rmErr.message);
-  await sb.from("community_photos").delete().eq("path", path).eq("author_guest_id", author).is("route_id", null);
+  if (rmErr) console.error("[community] 사진 파일 삭제 실패", rmErr.message);
   return true;
 }
 

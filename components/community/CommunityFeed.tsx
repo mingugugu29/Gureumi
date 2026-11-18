@@ -4,8 +4,8 @@
 //
 // 📈 2026-11-17 — **실제로 올린 글**(사진 포함, 0009)을 맨 위에, 그 아래 예시 글. 서버가 준비 전(503)이면 예시만.
 //
-// 📈 2026-11-18 오너: "커뮤니티에 사진을 추가할 수 있게" — 피드 맨 위 "사진 추가"(고르면 올리기 창이 사진을 담고 열린다)
-//   + 이미 올린 **내 글**에 사진 더 붙이기(0010, 글당 6장까지).
+// 📈 2026-11-18 오너: "커뮤니티에 사진을 추가할 수 있게" — 이미 올린 **내 글**에 사진 더 붙이기(0010, 글당 6장까지).
+//   피드 맨 위 "사진 추가" 버튼은 같은 날 오너가 "없애도 돼" — 사진은 올리기 창 안에서 넣는다.
 //
 // 진짜 올리기·저장·복사는 단계 F(서버 shared_routes)에서 붙인다. 지금은 화면 모양을 먼저 보여 주는 것:
 //   검색(제목·지역·장소·글쓴이) / 지역 칩 / 테마 칩 / 최신·인기순 / 카드(루트 미리보기·기록 한 줄·좋아요·저장).
@@ -38,8 +38,8 @@ import { PHOTOS_MAX, postedLabel, type SharedRouteView } from "@/modules/communi
 import { resizePhoto } from "@/modules/community/resizePhoto";
 
 export interface CommunityFeedProps {
-  /** 올리기 버튼. 못 올리는 상태면 reason 을 버튼 대신 보여 준다. files: "사진 추가"로 먼저 고른 사진. */
-  share?: { onOpen: (files?: File[]) => void } | { reason: string };
+  /** 올리기 버튼. 못 올리는 상태면 reason 을 버튼 대신 보여 준다. */
+  share?: { onOpen: () => void } | { reason: string };
   /** 바뀌면 목록을 다시 불러온다(방금 올린 글이 보이게). */
   reloadKey?: number;
 }
@@ -70,7 +70,6 @@ async function errorOf(res: Response, fallback: string): Promise<string> {
 }
 
 export default function CommunityFeed({ share, reloadKey = 0 }: CommunityFeedProps = {}) {
-  const pickRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState<string | null>(null);
   const [theme, setTheme] = useState<CommunityTheme | null>(null);
@@ -122,27 +121,9 @@ export default function CommunityFeed({ share, reloadKey = 0 }: CommunityFeedPro
     <section className="mt-6" aria-label="커뮤니티">
       {/* 내 루트 올리기 */}
       {share && "onOpen" in share ? (
-        <div className="flex gap-2">
-          <button type="button" onClick={() => share.onOpen()} className="btn-solid flex-1 px-4 py-3 text-sm">
-            <Share2 aria-hidden size={16} strokeWidth={1.75} />내 여행 루트 올리기
-          </button>
-          {/* 사진부터 고르기 — 고르면 올리기 창이 그 사진을 담고 열린다 */}
-          <button type="button" onClick={() => pickRef.current?.click()} className="btn-glass shrink-0 px-4 py-3 text-sm">
-            <ImagePlus aria-hidden size={16} strokeWidth={1.75} />사진 추가
-          </button>
-          <input
-            ref={pickRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => {
-              const files = Array.from(e.target.files ?? []);
-              e.target.value = "";
-              if (files.length > 0) share.onOpen(files);
-            }}
-          />
-        </div>
+        <button type="button" onClick={share.onOpen} className="btn-solid w-full px-4 py-3 text-sm">
+          <Share2 aria-hidden size={16} strokeWidth={1.75} />내 여행 루트 올리기
+        </button>
       ) : share ? (
         <p className="rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted">
           {share.reason}

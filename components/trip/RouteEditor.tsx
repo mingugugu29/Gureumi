@@ -405,8 +405,7 @@ export default function RouteEditor({
    * 커뮤니티에 올리기 시트(2026-11-17). 올린 뒤 목록을 다시 부르도록 숫자를 하나 올린다.
    * 저장 없이 **지금 루트를 바로** 올린다(오너). 여행을 만든 사람(주최자)만 — 일행의 여행을 남이 공개하지 않게.
    */
-  /** 커뮤니티 올리기 시트. files 는 피드의 "사진 추가"로 먼저 고른 사진(2026-11-18 오너) — 시트가 열리며 바로 올린다. */
-  const [shareOpen, setShareOpen] = useState<false | { files: File[] }>(false);
+  const [shareOpen, setShareOpen] = useState(false);
   /**
    * 구르미 말풍선 위에 뜨는 이름 — 내 닉네임(2026-11-17 오너: "구르미 말고 내 닉네임이 뜨게").
    * 일행으로 참여했으면 그 이름, 아니면 마이페이지에 저장한 닉네임. 둘 다 없으면 "구르미".
@@ -1392,7 +1391,7 @@ export default function RouteEditor({
               share={
                 role !== "owner"
                   ? { reason: "여행을 만든 사람만 커뮤니티에 올릴 수 있어요" }
-                  : { onOpen: (files) => setShareOpen({ files: files ?? [] }) }
+                  : { onOpen: () => setShareOpen(true) }
               }
             />
           )}
@@ -1456,7 +1455,6 @@ export default function RouteEditor({
       {/* 커뮤니티 올리기 시트도 셸 밖. 주최자만. */}
       {shareOpen && role === "owner" && (
         <ShareRouteSheet
-          initialFiles={shareOpen.files}
           defaultTitle={trip.title}
           route={routeForShare(trip.days)}
           authorName={(typeof window !== "undefined" && readNickname(localStorage)) || displayName || "익명"}

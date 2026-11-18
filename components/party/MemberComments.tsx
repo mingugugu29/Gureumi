@@ -41,7 +41,8 @@ export function CommentThread({
                 type="button"
                 onClick={() => void state.remove(c.id)}
                 disabled={state.deletingId === c.id}
-                aria-label={`${c.authorName}의 코멘트 지우기`}
+                // 같은 사람 글이 여럿이면 이름만으로는 어느 글인지 모른다(Codex 7969d71) — 앞부분을 붙인다
+                aria-label={`${c.authorName}의 코멘트 "${c.body.slice(0, 20)}${c.body.length > 20 ? "…" : ""}" 지우기`}
                 className="ml-auto underline-offset-2 hover:text-ink hover:underline disabled:opacity-50"
               >
                 {state.deletingId === c.id ? "지우는 중…" : "지우기"}
@@ -59,6 +60,19 @@ export function CommentComposer({ state }: { state: TripCommentsState }) {
   const left = COMMENT_MAX - state.draft.length;
   return (
     <div className="mt-4 border-t border-line/60 pt-4">
+      {/* 예전 코멘트 카드의 안내·새로고침(Codex 7969d71) — 30초를 기다리지 않고 바로 볼 수 있게 */}
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <p className="text-[11px] leading-snug text-muted-soft">
+          일행 모두에게 보여요. 내 글은 내가, 다른 글은 주최자가 지울 수 있어요.
+        </p>
+        <button
+          type="button"
+          onClick={() => void state.reload()}
+          className="shrink-0 rounded-full border border-line px-2.5 py-0.5 text-[11px] text-muted transition hover:border-brand-300 hover:text-brand-700"
+        >
+          새로고침
+        </button>
+      </div>
       {state.problem && (
         <p role="alert" className="mb-2 text-xs text-amber-700 dark:text-amber-300">
           {state.problem}

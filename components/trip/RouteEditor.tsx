@@ -1369,7 +1369,7 @@ export default function RouteEditor({
                   className={`mt-6 text-center text-xs ${localState === "saved" ? "text-muted-soft" : "text-status-down"}`}
                 >
                   {localState === "saved"
-                    ? "이 폰에 자동 저장돼요 · 일행과 같이 짜려면 위 저장을 눌러 주세요"
+                    ? "이 폰에 자동 저장돼요 · 일행과 같이 짜려면 일정 탭 위 저장을 눌러 주세요"
                     : localState === "conflict"
                       ? "다른 탭(창)에서 이 여행이 바뀌었어요. 새로고침하면 그 내용으로 이어서 고칠 수 있어요"
                       : localState === "shared"

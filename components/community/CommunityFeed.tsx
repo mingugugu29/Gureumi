@@ -151,7 +151,8 @@ export default function CommunityFeed({ share, reloadKey = 0 }: CommunityFeedPro
       {remote.kind === "unconfigured" && (
         <p className="mt-2 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-xs text-muted">
           <Sparkles aria-hidden size={14} strokeWidth={1.75} className="shrink-0" />
-          커뮤니티 서버가 아직 준비 전이라 예시 글만 보여요.
+          {/* 2026-11-18 오너가 "내 글 사진 추가가 어디 갔냐"고 물었다 — 내 글이 있어야 보이는 버튼이라 미리 알린다 */}
+          커뮤니티 서버가 아직 준비 전이라 예시 글만 보여요. 연결되면 내가 올린 글 아래 "사진 추가"로 사진을 더 붙일 수 있어요.
         </p>
       )}
 

@@ -191,6 +191,7 @@ export default function MemberSheet({
                       }
                     : undefined
                 }
+                showRole={role === "owner"}
                 comments={commentsOn ? <CommentThread comments={byMember.get(member.id) ?? []} state={talk} /> : undefined}
               />
             ))}

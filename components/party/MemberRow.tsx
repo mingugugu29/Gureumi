@@ -31,6 +31,11 @@ export interface MemberRowProps {
   gurumiEdit?: { open: boolean; onToggle: () => void; picker: React.ReactNode };
   /** 이 사람이 남긴 코멘트 — 줄 바로 아래에 붙는다(2026-11-18 오너: 일행 정보와 코멘트 합치기). */
   comments?: React.ReactNode;
+  /**
+   * 권한 칩(주최자·편집 가능·보기 전용)을 보일지. 2026-11-18 오너: "일행들의 권한은 주최자만 보이면" —
+   * 보는 사람이 주최자일 때만 켠다. 일행끼리는 누가 무슨 권한인지 몰라도 된다.
+   */
+  showRole?: boolean;
 }
 
 /** 권한별 칩 색 — RoleBanner 와 같은 기준이다(제한이 있는 쪽을 눈에 띄게). */
@@ -58,6 +63,7 @@ export default function MemberRow({
   onRoleChange,
   gurumiEdit,
   comments,
+  showRole = true,
 }: MemberRowProps) {
   // 펼치는 칸과 두 토글 버튼을 aria-controls 로 잇는다(Codex 검증 — 어디가 열리는지 화면 읽기에 알린다)
   const pickerId = useId();
@@ -124,7 +130,7 @@ export default function MemberRow({
         </p>
       </div>
 
-      {onRoleChange ? (
+      {!showRole ? null : onRoleChange ? (
         <select
           aria-label={`${member.displayName} 권한 미리보기`}
           value={shownRole}

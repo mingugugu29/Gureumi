@@ -98,7 +98,7 @@ import { readNickname } from "@/modules/profile/nickname";
 import { routeForShare } from "@/modules/community/post";
 import {
   CloudOff,
-  Link2,
+  UserPlus,
   NotebookPen,
   Pencil,
   Plane,
@@ -968,6 +968,11 @@ export default function RouteEditor({
     setHighlightedStopId((id) => (id ? (result.stopIds[id] ?? id) : id));
   }
 
+  /** 위 버튼줄 — 저장은 일정 탭에만, 일행 초대(주최자)는 일정·일행 탭에. (2026-11-18 오너) */
+  const showSave = tab === "plan";
+  // 초대 링크 관리는 주최자만 — 일행이 또 다른 일행을 부를 수 없다
+  const showInvite = partyOn && can(role, "invite:manage") && (tab === "plan" || tab === "party");
+
   return (
     <>
       {/* 날씨 배경은 셸 **밖**에 둔다 — 화면 전환 중 transform 에 끌려다니면 안 된다.
@@ -992,7 +997,11 @@ export default function RouteEditor({
               아래 여백을 주지 않는다 — 안 보이는 것이 자리를 차지하면 안 된다. */}
           {/* 일행 목록은 **모든 권한**이 볼 수 있어서(MemberSheet 주석) 아래 버튼줄은
               언제나 자리가 있다 — V5-b 처럼 권한에 따라 여백을 지울 필요가 없어졌다. */}
-          <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          {/* 2026-11-18 오너: 저장은 일정 탭에만, 일행 초대는 저장 자리에 작게(일정·일행 탭).
+              둘 다 없는 탭(커뮤니티)에서는 폰에서 이 줄을 통째로 숨긴다 — 빈 줄이 자리만 차지한다. */}
+          <header
+            className={`mb-4 flex-wrap items-start justify-between gap-3 ${showSave || showInvite ? "flex" : "hidden lg:flex"}`}
+          >
             <div className="hidden lg:block">
               <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-xs font-medium text-brand-700">
                 <Plane aria-hidden size={12} strokeWidth={1.75} /> 함께 짜는 여행 루트
@@ -1017,17 +1026,28 @@ export default function RouteEditor({
                 )}
               </p>
             </div>
-            {/* 💾 저장은 모든 탭 공통 — 어느 화면에서 고쳤든 여기서 저장한다. (v3-G)
-                일행·초대 버튼은 👥 일행 탭으로 옮겼다. */}
-            <div className="ml-auto flex items-start gap-2">
-              {/* 내 정보는 아래 탭바 맨 끝으로 옮겼다(2026-11-18 오너) — 여기·헤더에는 두지 않는다 */}
-              <SaveTripControl
-                trip={trip}
-                recordKey={recordKey}
-                role={role}
-                saved={saved}
-                onSaved={handleSaved}
-              />
+            {/* 💾 저장은 일정 탭에만(2026-11-18 오너) — 고치는 곳이 일정이다. 고친 내용은 탭을 옮겨도 그대로 남는다.
+                내 정보는 아래 탭바 맨 끝(2026-11-18) — 여기·헤더에는 두지 않는다. */}
+            <div className="ml-auto flex items-center gap-2">
+              {/* 일행 초대 — 주최자만. 일행 탭의 큰 버튼 대신 저장 옆에 작게(2026-11-18 오너) */}
+              {showInvite && (
+                <button
+                  type="button"
+                  onClick={() => setInviteOpen(true)}
+                  className="btn-glass px-3 py-2 text-xs"
+                >
+                  <UserPlus aria-hidden size={14} strokeWidth={1.75} /> 일행 초대
+                </button>
+              )}
+              {showSave && (
+                <SaveTripControl
+                  trip={trip}
+                  recordKey={recordKey}
+                  role={role}
+                  saved={saved}
+                  onSaved={handleSaved}
+                />
+              )}
             </div>
           </header>
 
@@ -1337,16 +1357,7 @@ export default function RouteEditor({
                       router.refresh();
                     }}
                   />
-                  {/* 초대 링크 관리는 주최자만 — 일행이 또 다른 일행을 부를 수 없다 */}
-                  {can(role, "invite:manage") && (
-                    <button
-                      type="button"
-                      onClick={() => setInviteOpen(true)}
-                      className="btn-solid mt-3 w-full px-4 py-3 text-sm"
-                    >
-                      <Link2 aria-hidden size={16} strokeWidth={1.75} /> 일행 초대
-                    </button>
-                  )}
+                  {/* 일행 초대 버튼은 위 저장 자리로 옮겼다(2026-11-18 오너: "저장 위치에 작게") */}
                 </>
               ) : (
                 <p className="mt-5 rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted-soft">

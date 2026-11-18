@@ -1039,7 +1039,9 @@ export default function RouteEditor({
                   <UserPlus aria-hidden size={14} strokeWidth={1.75} /> 일행 초대
                 </button>
               )}
-              {showSave && (
+              {/* 숨기기만 하고 내리지 않는다 — 내리면 "마지막 저장 상태"와 나가기 경고가 처음으로 돌아가
+                  고친 일정이 저장된 것처럼 보였다(Codex 2c9695b). */}
+              <div hidden={!showSave}>
                 <SaveTripControl
                   trip={trip}
                   recordKey={recordKey}
@@ -1047,7 +1049,7 @@ export default function RouteEditor({
                   saved={saved}
                   onSaved={handleSaved}
                 />
-              )}
+              </div>
             </div>
           </header>
 
@@ -1297,37 +1299,6 @@ export default function RouteEditor({
                 </div>
               </div>
 
-              {!saved && !local && (
-                <p
-                  role={draftSaveFail ? "alert" : undefined}
-                  className={`mt-6 text-center text-xs ${draftSaveFail ? "text-status-down" : "text-muted-soft"}`}
-                >
-                  <TriangleAlert aria-hidden size={12} strokeWidth={1.75} className="mr-1 inline" />
-                  {draftSaveFail === "too_many"
-                    ? "이 폰에 여행이 너무 많아 저장하지 못했어요. 마이페이지에서 안 쓰는 여행을 지워 주세요 — 지금은 새로고침하면 사라져요."
-                    : draftSaveFail === "full"
-                      ? "폰 저장 공간이 꽉 차서 저장하지 못했어요 — 지금은 새로고침하면 사라져요."
-                      : draftSaveFail
-                        ? "이 브라우저에서는 폰에 저장할 수 없어요(사생활 보호 모드 등) — 새로고침하면 사라져요."
-                        : "저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다."}
-                </p>
-              )}
-              {!saved && local && (
-                <p
-                  role={localState === "saved" ? undefined : "alert"}
-                  className={`mt-6 text-center text-xs ${localState === "saved" ? "text-muted-soft" : "text-status-down"}`}
-                >
-                  {localState === "saved"
-                    ? "이 폰에 자동 저장돼요 · 일행과 같이 짜려면 위 저장을 눌러 주세요"
-                    : localState === "conflict"
-                      ? "다른 탭(창)에서 이 여행이 바뀌었어요. 새로고침하면 그 내용으로 이어서 고칠 수 있어요"
-                      : localState === "shared"
-                        ? "일행과 공유한 여행이에요. 내 여행에서 공유된 여행을 열어 주세요"
-                        : localState === "full"
-                          ? "폰 저장 공간이 꽉 차서 저장하지 못했어요. 안 쓰는 여행을 지워 주세요"
-                          : "이 브라우저에서는 저장할 수 없어요(사생활 보호 모드 등)"}
-                </p>
-              )}
             </>
           )}
 
@@ -1372,6 +1343,44 @@ export default function RouteEditor({
                 canWrite={can(role, "stop:note")}
               />
           </div>
+
+          {/* 저장 안내 — 일정·일행 탭 둘 다. 저장 버튼은 일정 탭에만 있어서, 일행 탭에서도
+              "아직 저장 전"이라는 사실은 알려 준다(Codex 2c9695b). */}
+          {(tab === "plan" || tab === "party") && (
+            <>
+              {!saved && !local && (
+                <p
+                  role={draftSaveFail ? "alert" : undefined}
+                  className={`mt-6 text-center text-xs ${draftSaveFail ? "text-status-down" : "text-muted-soft"}`}
+                >
+                  <TriangleAlert aria-hidden size={12} strokeWidth={1.75} className="mr-1 inline" />
+                  {draftSaveFail === "too_many"
+                    ? "이 폰에 여행이 너무 많아 저장하지 못했어요. 마이페이지에서 안 쓰는 여행을 지워 주세요 — 지금은 새로고침하면 사라져요."
+                    : draftSaveFail === "full"
+                      ? "폰 저장 공간이 꽉 차서 저장하지 못했어요 — 지금은 새로고침하면 사라져요."
+                      : draftSaveFail
+                        ? "이 브라우저에서는 폰에 저장할 수 없어요(사생활 보호 모드 등) — 새로고침하면 사라져요."
+                        : "저장하기 전에는 새로고침하면 처음 상태로 돌아갑니다."}
+                </p>
+              )}
+              {!saved && local && (
+                <p
+                  role={localState === "saved" ? undefined : "alert"}
+                  className={`mt-6 text-center text-xs ${localState === "saved" ? "text-muted-soft" : "text-status-down"}`}
+                >
+                  {localState === "saved"
+                    ? "이 폰에 자동 저장돼요 · 일행과 같이 짜려면 위 저장을 눌러 주세요"
+                    : localState === "conflict"
+                      ? "다른 탭(창)에서 이 여행이 바뀌었어요. 새로고침하면 그 내용으로 이어서 고칠 수 있어요"
+                      : localState === "shared"
+                        ? "일행과 공유한 여행이에요. 내 여행에서 공유된 여행을 열어 주세요"
+                        : localState === "full"
+                          ? "폰 저장 공간이 꽉 차서 저장하지 못했어요. 안 쓰는 여행을 지워 주세요"
+                          : "이 브라우저에서는 저장할 수 없어요(사생활 보호 모드 등)"}
+                </p>
+              )}
+            </>
+          )}
 
           {/* ───────── 🌐 커뮤니티 ─────────
               자리만 먼저 만들어 둔다(2026-11-16 오너). 올리기·둘러보기는 단계 F 에서 채운다 —

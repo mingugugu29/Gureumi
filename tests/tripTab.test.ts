@@ -6,8 +6,12 @@ describe("parseTripTab", () => {
     for (const t of TRIP_TABS) expect(parseTripTab(t.id)).toBe(t.id);
   });
 
-  it("탭은 일정·기록·일행·커뮤니티 4개", () => {
-    expect(TRIP_TABS.map((t) => t.id)).toEqual(["plan", "journal", "party", "community"]);
+  it("탭은 일정·일행·커뮤니티 3개 (기록은 일행 안, 2026-11-18)", () => {
+    expect(TRIP_TABS.map((t) => t.id)).toEqual(["plan", "party", "community"]);
+  });
+
+  it("없어진 기록 탭 링크(?tab=journal)는 일행으로 — 기록은 일행 안에 있다", () => {
+    expect(parseTripTab("journal")).toBe("party");
   });
 
   it("없어진 지도 탭 링크(?tab=map)는 일정으로 — 지도는 일정 안에 있다", () => {
@@ -23,22 +27,22 @@ describe("parseTripTab", () => {
   });
 
   it("같은 이름이 여럿이면 첫 값", () => {
-    expect(parseTripTab(["journal", "party"])).toBe("journal");
+    expect(parseTripTab(["community", "party"])).toBe("community");
   });
 });
 
 describe("searchWithTab", () => {
   it("다른 쿼리(as·sky)는 지킨다", () => {
-    expect(searchWithTab("?as=viewer&sky=rain", "journal")).toBe("?as=viewer&sky=rain&tab=journal");
+    expect(searchWithTab("?as=viewer&sky=rain", "community")).toBe("?as=viewer&sky=rain&tab=community");
   });
 
   it("이미 있는 tab 은 바꾼다", () => {
-    expect(searchWithTab("?tab=journal&as=owner", "party")).toBe("?tab=party&as=owner");
+    expect(searchWithTab("?tab=community&as=owner", "party")).toBe("?tab=party&as=owner");
   });
 
   it("기본 탭이면 tab 을 뺀다", () => {
-    expect(searchWithTab("?as=owner&tab=journal", "plan")).toBe("?as=owner");
-    expect(searchWithTab("?tab=journal", "plan")).toBe("");
+    expect(searchWithTab("?as=owner&tab=party", "plan")).toBe("?as=owner");
+    expect(searchWithTab("?tab=party", "plan")).toBe("");
   });
 
   it("물음표 없는 입력도 받는다", () => {

@@ -79,9 +79,9 @@ export default function MapWeather({
       )}
 
       {showQuip && quip && (
-        // bottom-3 이 아니라 9 인 이유: 지도 맨 아래 줄은 Google 로고와 저작권 표시 자리다.
-        //   가리면 안 된다(Maps 약관). 우리 장식이 남의 필수 표시를 덮지 않게 한 칸 올렸다.
-        <div className="absolute bottom-9 left-1/2 -translate-x-1/2 rounded-full bg-surface/85 px-3 py-1 text-[11px] font-medium text-ink shadow-soft backdrop-blur">
+        // 위쪽 가운데에 둔다. 아래는 Google 로고·저작권(가리면 약관 위반)과 내 위치 버튼 자리라
+        //   폰 폭에서 버튼과 겹쳤다(2026-11-18 오너). 한마디는 Day 하나일 때만 떠서 범례(여러 Day)와도 안 겹친다.
+        <div className="absolute left-1/2 top-3 max-w-[calc(100%-1.5rem)] -translate-x-1/2 truncate rounded-full bg-surface/85 px-3 py-1 text-[11px] font-medium text-ink shadow-soft backdrop-blur">
           {quip}
         </div>
       )}

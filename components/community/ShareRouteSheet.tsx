@@ -36,6 +36,8 @@ export interface ShareRouteSheetProps {
   authorName: string;
   onPosted: () => void;
   onClose: () => void;
+  /** 시트를 열기 전에 고른 사진(피드의 "사진 추가") — 열리자마자 올리기 시작한다. */
+  initialFiles?: File[];
 }
 
 async function errorOf(res: Response, fallback: string): Promise<string> {
@@ -53,6 +55,7 @@ export default function ShareRouteSheet({
   authorName,
   onPosted,
   onClose,
+  initialFiles,
 }: ShareRouteSheetProps) {
   const [title, setTitle] = useState(defaultTitle.slice(0, TITLE_MAX));
   const [region, setRegion] = useState("");
@@ -71,6 +74,7 @@ export default function ShareRouteSheet({
 
   // 닫을 때: 미리보기 URL 풀기 + 올리지 않았으면 올려 둔 사진 지우기
   useEffect(() => {
+    closed.current = false; // 개발 모드의 가짜 언마운트 뒤 다시 붙을 때
     return () => {
       closed.current = true;
       for (const p of photosRef.current) {
@@ -85,7 +89,16 @@ export default function ShareRouteSheet({
   const patch = (key: string, next: Partial<PhotoSlot>) =>
     setPhotos((list) => list.map((p) => (p.key === key ? { ...p, ...next } : p)));
 
-  async function addFiles(files: FileList | null) {
+  // 피드에서 먼저 고른 사진 — 한 번만 올린다(개발 모드에서 effect 가 두 번 돌아도)
+  const startedInitial = useRef(false);
+  useEffect(() => {
+    if (startedInitial.current || !initialFiles || initialFiles.length === 0) return;
+    startedInitial.current = true;
+    void addFiles(initialFiles);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 열 때 한 번
+  }, []);
+
+  async function addFiles(files: FileList | File[] | null) {
     if (!files) return;
     const room = PHOTOS_MAX - photosRef.current.length;
     const picked = Array.from(files).slice(0, Math.max(0, room));

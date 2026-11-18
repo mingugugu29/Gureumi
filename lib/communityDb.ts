@@ -177,6 +177,17 @@ export async function listSharedRoutes(
   return ((data ?? []) as ListRow[]).map((r) => ({ ...r, photos: r.photos.map((p) => publicUrl(sb, p)) }));
 }
 
+/** 이미 올린 내 글에 사진 더 붙이기(0010). 내 글이 아니면 not_found. 붙은 뒤 사진 수를 돌려준다. */
+export async function attachMyRoutePhotos(author: string, routeId: string, photos: string[]): Promise<number> {
+  const { data, error } = await client().rpc("attach_route_photos", {
+    p_actor: author,
+    p_route: routeId,
+    p_photos: photos,
+  });
+  if (error) throw failed(error.message);
+  return data as number;
+}
+
 /** 내 글 내리기 — 파일 먼저 지우고 글을 지운다(사진 줄은 cascade). 내 글이 아니면 false. */
 export async function deleteMySharedRoute(author: string, routeId: string): Promise<boolean> {
   const sb = client();

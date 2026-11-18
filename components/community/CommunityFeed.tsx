@@ -4,14 +4,18 @@
 //
 // 📈 2026-11-17 — **실제로 올린 글**(사진 포함, 0009)을 맨 위에, 그 아래 예시 글. 서버가 준비 전(503)이면 예시만.
 //
+// 📈 2026-11-18 오너: "커뮤니티에 사진을 추가할 수 있게" — 피드 맨 위 "사진 추가"(고르면 올리기 창이 사진을 담고 열린다)
+//   + 이미 올린 **내 글**에 사진 더 붙이기(0010, 글당 6장까지).
+//
 // 진짜 올리기·저장·복사는 단계 F(서버 shared_routes)에서 붙인다. 지금은 화면 모양을 먼저 보여 주는 것:
 //   검색(제목·지역·장소·글쓴이) / 지역 칩 / 테마 칩 / 최신·인기순 / 카드(루트 미리보기·기록 한 줄·좋아요·저장).
 //   좋아요·저장은 이 화면 안에서만 바뀌고 어디에도 남지 않는다. "내 여행으로 가져오기"는 준비 중.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bookmark,
   ChevronRight,
   Heart,
+  ImagePlus,
   Loader2,
   MapPin,
   Share2,
@@ -30,11 +34,12 @@ import {
   type CommunitySort,
   type CommunityTheme,
 } from "@/modules/community/sampleRoutes";
-import { postedLabel, type SharedRouteView } from "@/modules/community/post";
+import { PHOTOS_MAX, postedLabel, type SharedRouteView } from "@/modules/community/post";
+import { resizePhoto } from "@/modules/community/resizePhoto";
 
 export interface CommunityFeedProps {
-  /** 올리기 버튼. 못 올리는 상태면 reason 을 버튼 대신 보여 준다. */
-  share?: { onOpen: () => void } | { reason: string };
+  /** 올리기 버튼. 못 올리는 상태면 reason 을 버튼 대신 보여 준다. files: "사진 추가"로 먼저 고른 사진. */
+  share?: { onOpen: (files?: File[]) => void } | { reason: string };
   /** 바뀌면 목록을 다시 불러온다(방금 올린 글이 보이게). */
   reloadKey?: number;
 }
@@ -56,7 +61,16 @@ function matchShared(r: SharedRouteView, q: string, region: string | null, theme
   return hay.includes(q.toLowerCase());
 }
 
+async function errorOf(res: Response, fallback: string): Promise<string> {
+  try {
+    return ((await res.json()) as { error?: string }).error ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export default function CommunityFeed({ share, reloadKey = 0 }: CommunityFeedProps = {}) {
+  const pickRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState<string | null>(null);
   const [theme, setTheme] = useState<CommunityTheme | null>(null);
@@ -108,9 +122,27 @@ export default function CommunityFeed({ share, reloadKey = 0 }: CommunityFeedPro
     <section className="mt-6" aria-label="커뮤니티">
       {/* 내 루트 올리기 */}
       {share && "onOpen" in share ? (
-        <button type="button" onClick={share.onOpen} className="btn-solid w-full px-4 py-3 text-sm">
-          <Share2 aria-hidden size={16} strokeWidth={1.75} />내 여행 루트 올리기
-        </button>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => share.onOpen()} className="btn-solid flex-1 px-4 py-3 text-sm">
+            <Share2 aria-hidden size={16} strokeWidth={1.75} />내 여행 루트 올리기
+          </button>
+          {/* 사진부터 고르기 — 고르면 올리기 창이 그 사진을 담고 열린다 */}
+          <button type="button" onClick={() => pickRef.current?.click()} className="btn-glass shrink-0 px-4 py-3 text-sm">
+            <ImagePlus aria-hidden size={16} strokeWidth={1.75} />사진 추가
+          </button>
+          <input
+            ref={pickRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => {
+              const files = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (files.length > 0) share.onOpen(files);
+            }}
+          />
+        </div>
       ) : share ? (
         <p className="rounded-xl border border-dashed border-line px-3 py-2.5 text-center text-xs text-muted">
           {share.reason}
@@ -193,7 +225,7 @@ export default function CommunityFeed({ share, reloadKey = 0 }: CommunityFeedPro
         <ul className="mt-4 grid gap-3 lg:grid-cols-2">
           {sharedShown.map((r) => (
             <li key={r.id}>
-              <SharedCard route={r} onDeleted={() => void load()} />
+              <SharedCard route={r} onChanged={() => void load()} />
             </li>
           ))}
         </ul>
@@ -227,12 +259,65 @@ export default function CommunityFeed({ share, reloadKey = 0 }: CommunityFeedPro
 }
 
 /** 실제로 올린 글 카드 — 사진(가로로 넘기기) + 루트 + 한마디. 내 글이면 내리기. */
-function SharedCard({ route: r, onDeleted }: { route: SharedRouteView; onDeleted: () => void }) {
+function SharedCard({ route: r, onChanged }: { route: SharedRouteView; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  /** 내 글에 사진 더 붙이는 중 — 몇 장 중 몇 장째 */
+  const [adding, setAdding] = useState<{ done: number; total: number } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const days = open ? r.days : r.days.slice(0, 1);
+  const room = PHOTOS_MAX - r.photos.length;
+  const onDeleted = onChanged;
+
+  /** 사진을 한 장씩 올리고(안 붙음) → 이 글에 붙인다. 붙이지 못하면 올려 둔 사진을 지운다. */
+  async function addPhotos(files: File[]) {
+    if (files.length === 0 || adding) return;
+    const picked = files.slice(0, Math.max(0, room));
+    setProblem(files.length > room ? `사진은 글마다 ${PHOTOS_MAX}장까지예요` : null);
+    if (picked.length === 0) return;
+    const paths: string[] = [];
+    let lastError: string | null = null;
+    setAdding({ done: 0, total: picked.length });
+    try {
+      // 한 장씩 차례로 — 올리기 창과 같은 이유(서버 분당 상한·폰 메모리)
+      for (const file of picked) {
+        try {
+          const form = new FormData();
+          form.append("file", await resizePhoto(file), "photo.jpg");
+          const res = await fetch("/api/community/photos", { method: "POST", body: form });
+          if (res.ok) paths.push(((await res.json()) as { path: string }).path);
+          else lastError = await errorOf(res, "사진을 올리지 못했어요");
+        } catch (e) {
+          lastError = e instanceof Error ? e.message : "사진을 올리지 못했어요";
+        }
+        setAdding((a) => (a ? { ...a, done: a.done + 1 } : a));
+      }
+      if (paths.length === 0) {
+        setProblem(lastError ?? "사진을 올리지 못했어요");
+        return;
+      }
+      const res = await fetch(`/api/community/routes/${r.id}/photos`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ photos: paths }),
+      });
+      if (!res.ok) {
+        // 붙지 않은 사진은 주인 없는 파일이 된다 — 바로 지운다(서버도 6시간 뒤 정리)
+        for (const p of paths) void fetch(`/api/community/photos?path=${encodeURIComponent(p)}`, { method: "DELETE" });
+        setProblem(await errorOf(res, "사진을 붙이지 못했어요"));
+        return;
+      }
+      if (lastError) setProblem(`일부 사진은 못 올렸어요 — ${lastError}`);
+      onChanged();
+    } catch {
+      for (const p of paths) void fetch(`/api/community/photos?path=${encodeURIComponent(p)}`, { method: "DELETE" });
+      setProblem("연결이 안 돼 사진을 붙이지 못했어요");
+    } finally {
+      setAdding(null);
+    }
+  }
 
   async function remove() {
     setDeleting(true);
@@ -321,6 +406,38 @@ function SharedCard({ route: r, onDeleted }: { route: SharedRouteView; onDeleted
                 {open ? "접기" : `Day ${r.dayCount}개 모두 보기`}
               </button>
             )}
+            {r.mine && room > 0 && !confirming && (
+              <>
+                <button
+                  type="button"
+                  disabled={adding !== null}
+                  onClick={() => fileRef.current?.click()}
+                  className="ml-auto inline-flex items-center gap-1 text-xs text-muted hover:text-ink disabled:opacity-60"
+                >
+                  {adding ? (
+                    <>
+                      <Loader2 aria-hidden size={13} className="animate-spin" /> 사진 올리는 중 {adding.done}/{adding.total}
+                    </>
+                  ) : (
+                    <>
+                      <ImagePlus aria-hidden size={13} strokeWidth={1.5} /> 사진 추가
+                    </>
+                  )}
+                </button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  hidden
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files ?? []);
+                    e.target.value = "";
+                    void addPhotos(files);
+                  }}
+                />
+              </>
+            )}
             {r.mine &&
               (confirming ? (
                 <span className="ml-auto flex items-center gap-1.5">
@@ -334,8 +451,9 @@ function SharedCard({ route: r, onDeleted }: { route: SharedRouteView; onDeleted
               ) : (
                 <button
                   type="button"
+                  disabled={adding !== null}
                   onClick={() => setConfirming(true)}
-                  className="ml-auto inline-flex items-center gap-1 text-xs text-muted hover:text-ink"
+                  className={`${room > 0 ? "ml-3" : "ml-auto"} inline-flex items-center gap-1 text-xs text-muted hover:text-ink disabled:opacity-60`}
                 >
                   <Trash2 aria-hidden size={13} strokeWidth={1.5} /> 내리기
                 </button>

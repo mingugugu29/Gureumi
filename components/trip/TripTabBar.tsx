@@ -1,6 +1,10 @@
 "use client";
 
-// [여행루트] 여행 화면 아래 탭바 — 일정 / 기록 / 일행 / 커뮤니티. (v3-G, 2026-11-16)
+// [여행루트] 여행 화면 아래 탭바 — 일정 / 일행 / 커뮤니티 + 내 정보. (v3-G, 2026-11-16)
+//
+// 2026-11-18 오너: 기록을 일행 탭에 합치고, 오른쪽 위에 있던 "내 정보"를 탭바 맨 끝으로 내렸다.
+//   내 정보는 여행 화면의 탭이 아니라 다른 화면(/me)으로 가는 **링크**다 — 그래서 aria-current 가 없고
+//   주소의 ?tab= 에도 들어가지 않는다.
 //
 // 오너 요청: "한 스크롤에 다 모여 있는 걸 앱처럼 화면 단위로". 상태는 RouteEditor 가 들고 있고
 //   여기는 그리기만 한다. position:fixed 라서 PageShell **밖**에 둬야 한다(화면 전환 transform 안이면
@@ -8,12 +12,13 @@
 //
 // 모양(글래스 디자인 11-16): 화면 아래에 떠 있는 원형 유리 버튼, 선택된 탭은 더 크고 밝게.
 //   재질은 styles/tabbar.css, 아이콘은 lucide 라인 아이콘.
-import { BookOpen, CalendarDays, Globe, Users, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { CalendarDays, Globe, UserRound, Users, type LucideIcon } from "lucide-react";
 import { TRIP_TABS, type TripTab } from "@/modules/trip/tripTab";
+import { markDirection } from "@/modules/shell/navDirection";
 
 const ICONS: Record<TripTab, LucideIcon> = {
   plan: CalendarDays,
-  journal: BookOpen,
   party: Users,
   community: Globe,
 };
@@ -51,6 +56,12 @@ export default function TripTabBar({ tab, onChange, badges = {} }: TripTabBarPro
             </li>
           );
         })}
+        <li>
+          <Link href="/me" onClick={() => markDirection("forward")} className="glass-tab">
+            <UserRound aria-hidden size={20} strokeWidth={1.5} />
+            <span>내 정보</span>
+          </Link>
+        </li>
       </ul>
     </nav>
   );

@@ -93,7 +93,6 @@ import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
 import TidyBar from "./TidyBar";
 import TripTabBar from "./TripTabBar";
-import ProfileButton from "../shell/ProfileButton";
 import CommunityFeed from "../community/CommunityFeed";
 import ShareRouteSheet from "../community/ShareRouteSheet";
 import { readNickname } from "@/modules/profile/nickname";
@@ -407,7 +406,8 @@ export default function RouteEditor({
    * 커뮤니티에 올리기 시트(2026-11-17). 올린 뒤 목록을 다시 부르도록 숫자를 하나 올린다.
    * 저장 없이 **지금 루트를 바로** 올린다(오너). 여행을 만든 사람(주최자)만 — 일행의 여행을 남이 공개하지 않게.
    */
-  const [shareOpen, setShareOpen] = useState(false);
+  /** 커뮤니티 올리기 시트. files 는 피드의 "사진 추가"로 먼저 고른 사진(2026-11-18 오너) — 시트가 열리며 바로 올린다. */
+  const [shareOpen, setShareOpen] = useState<false | { files: File[] }>(false);
   /**
    * 구르미 말풍선 위에 뜨는 이름 — 내 닉네임(2026-11-17 오너: "구르미 말고 내 닉네임이 뜨게").
    * 일행으로 참여했으면 그 이름, 아니면 마이페이지에 저장한 닉네임. 둘 다 없으면 "구르미".
@@ -982,6 +982,8 @@ export default function RouteEditor({
             back={backToCover}
             // 초대받은 일행에게는 "2단계 중 2번째"가 아무 뜻이 없다 — 흐름을 거친 게 아니다.
             step={backToCover && !saved ? { current: 2, total: 2 } : undefined}
+            // 내 정보는 아래 탭바에 있다(2026-11-18 오너) — 위아래 두 군데 두지 않는다
+            hideProfile
           />
         }
       >
@@ -1019,10 +1021,7 @@ export default function RouteEditor({
             {/* 💾 저장은 모든 탭 공통 — 어느 화면에서 고쳤든 여기서 저장한다. (v3-G)
                 일행·초대 버튼은 👥 일행 탭으로 옮겼다. */}
             <div className="ml-auto flex items-start gap-2">
-              {/* 넓은 화면엔 상단 헤더가 없어 내 정보 버튼을 여기 둔다(폰은 헤더 오른쪽) */}
-              <span className="order-last hidden lg:block">
-                <ProfileButton />
-              </span>
+              {/* 내 정보는 아래 탭바 맨 끝으로 옮겼다(2026-11-18 오너) — 여기·헤더에는 두지 않는다 */}
               <SaveTripControl
                 trip={trip}
                 recordKey={recordKey}
@@ -1146,7 +1145,9 @@ export default function RouteEditor({
               {/* 지도 + 목록을 한 화면에 — 폰은 위 지도·아래 목록, 넓은 화면은 나란히.
                   (2026-11-16 오너: "지도랑 일정은 같이 있어야") 핀을 누르면 목록에서 강조하고 상세 시트를 연다. */}
               <div className="mt-4 gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)]">
-                <div className="h-[42svh] min-h-[260px] sm:h-[420px] lg:sticky lg:top-4 lg:h-[620px]">
+                {/* 2026-11-18 오너: 지도가 아래 숙소 카드를 덮었다 — 지도 최소 높이(320)가 이 칸(260)보다 커서
+                    칸 밖으로 넘쳤다. 칸의 최소 높이를 지도와 같게 맞춘다. */}
+                <div className="h-[42svh] min-h-[320px] sm:h-[420px] lg:sticky lg:top-4 lg:h-[620px]">
                   <TripMap
                     base={trip.base}
                     groups={mapGroups}
@@ -1311,22 +1312,10 @@ export default function RouteEditor({
             </>
           )}
 
-          {/* ───────── 📖 기록 ─────────
-              기록·일행 탭은 **숨기기만** 하고 내리지 않는다 — 내리면 쓰다 만 기록·코멘트 초안과
+          {/* ───────── 👥 일행 (+ 📖 기록) ─────────
+              2026-11-18 오너: "기록이랑 일행은 합쳐도" → 한 탭에 일행 목록·초대 → 일행 코멘트 → 여행 기록 순.
+              이 탭은 **숨기기만** 하고 내리지 않는다 — 내리면 쓰다 만 기록·코멘트 초안과
               구르미 반응이 탭을 옮기는 순간 사라진다(Codex G 검증). 지도만 비용 때문에 내린다. */}
-          <div hidden={tab !== "journal"}>
-              {/* 2026-11-17 오너: 일행 코멘트를 기록보다 위로 — 일행이 남긴 말을 먼저 본다 */}
-              {commentsOn && <TripComments tripId={trip.id} />}
-              <TravelJournal
-                recordKey={recordKey}
-                days={trip.days}
-                selectedDayId={gameDay?.id ?? null}
-                author={displayName ?? (role === "owner" ? "주최자" : "나")}
-                canWrite={can(role, "stop:note")}
-              />
-          </div>
-
-          {/* ───────── 👥 일행 ───────── */}
           <div hidden={tab !== "party"}>
               {/* 일행 목록 — 권한을 보지 않는다. 같이 짜는 사람이 누군지는
                   권한이 아니라 화면의 일부다(members 라우트 주석). */}
@@ -1363,6 +1352,15 @@ export default function RouteEditor({
                   여행을 저장하면 일행을 초대할 수 있어요.
                 </p>
               )}
+              {/* 2026-11-17 오너: 일행 코멘트를 기록보다 위로 — 일행이 남긴 말을 먼저 본다 */}
+              {commentsOn && <TripComments tripId={trip.id} />}
+              <TravelJournal
+                recordKey={recordKey}
+                days={trip.days}
+                selectedDayId={gameDay?.id ?? null}
+                author={displayName ?? (role === "owner" ? "주최자" : "나")}
+                canWrite={can(role, "stop:note")}
+              />
           </div>
 
           {/* ───────── 🌐 커뮤니티 ─────────
@@ -1375,7 +1373,7 @@ export default function RouteEditor({
               share={
                 role !== "owner"
                   ? { reason: "여행을 만든 사람만 커뮤니티에 올릴 수 있어요" }
-                  : { onOpen: () => setShareOpen(true) }
+                  : { onOpen: (files) => setShareOpen({ files: files ?? [] }) }
               }
             />
           )}
@@ -1439,6 +1437,7 @@ export default function RouteEditor({
       {/* 커뮤니티 올리기 시트도 셸 밖. 주최자만. */}
       {shareOpen && role === "owner" && (
         <ShareRouteSheet
+          initialFiles={shareOpen.files}
           defaultTitle={trip.title}
           route={routeForShare(trip.days)}
           authorName={(typeof window !== "undefined" && readNickname(localStorage)) || displayName || "익명"}

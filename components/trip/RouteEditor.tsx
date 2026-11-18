@@ -82,7 +82,6 @@ import StopSearchSheet from "./StopSearchSheet";
 import TravelModeToggle from "./TravelModeToggle";
 import Companion from "./Companion";
 import TravelJournal from "./TravelJournal";
-import TripComments from "../party/TripComments";
 import { sameActor } from "@/modules/party/identity";
 import { gurumiOf, type GurumiStyle } from "@/modules/companion/gurumiStyle";
 import { isTravelling, souvenirFor, souvenirTripKey, souvenirUnlocked } from "@/modules/companion/souvenir";
@@ -1327,6 +1326,8 @@ export default function RouteEditor({
                     tripId={trip.id}
                     role={role}
                     rolePreviewOn={!saved}
+                    // 2026-11-18 오너: 일행 코멘트는 따로 카드가 아니라 사람 줄 아래에
+                    commentsOn={commentsOn}
                     onGurumiChange={setMyGurumi}
                     stops={allStops}
                     onLeave={(path) => {
@@ -1352,8 +1353,6 @@ export default function RouteEditor({
                   여행을 저장하면 일행을 초대할 수 있어요.
                 </p>
               )}
-              {/* 2026-11-17 오너: 일행 코멘트를 기록보다 위로 — 일행이 남긴 말을 먼저 본다 */}
-              {commentsOn && <TripComments tripId={trip.id} />}
               <TravelJournal
                 recordKey={recordKey}
                 days={trip.days}

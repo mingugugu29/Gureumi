@@ -89,6 +89,12 @@ describe("toCommentViews", () => {
     expect(views.map((v) => v.canDelete)).toEqual([false, true, false]);
     expect(JSON.stringify(views)).not.toContain("g_other");
   });
+
+  it("points each comment at its author's member row (null for people who left) — 일행 줄 아래에 붙이려고", () => {
+    const views = toCommentViews([comment(other, "a"), comment({ kind: "guest", id: "g_gone" }, "c")], members, me, "editor");
+    expect(views[0].authorMemberId).toBe(members.find((m) => m.displayName === "민영")?.id);
+    expect(views[1].authorMemberId).toBeNull();
+  });
 });
 
 describe("commentTimeLabel", () => {

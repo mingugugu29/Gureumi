@@ -34,6 +34,12 @@ export interface TripCommentView {
   authorName: string;
   /** 쓴 사람의 구르미 "모양:색" — 코멘트 옆에 작게 그린다. 나간 사람은 원래 구르미. */
   authorGurumi: string;
+  /**
+   * 쓴 사람의 일행 목록 줄 id(TripMember.id) — 일행 목록에서 **그 사람 줄 아래**에 코멘트를 붙이는 데 쓴다
+   * (2026-11-18 오너: 일행 정보와 코멘트 합치기). 일행 목록이 이미 내보내는 값이라 새로 드러나는 신원은 없다.
+   * 나간 사람이면 null.
+   */
+  authorMemberId: string | null;
   mine: boolean;
   canDelete: boolean;
 }
@@ -71,6 +77,7 @@ export function toCommentViews(
       createdAt: c.createdAt,
       authorName: mine ? "나" : (author?.displayName ?? LEFT_MEMBER_NAME),
       authorGurumi: formatGurumiStyle(author ? gurumiOf(author.gurumi, authorIndex) : DEFAULT_GURUMI),
+      authorMemberId: author?.id ?? null,
       mine,
       canDelete: canDeleteComment(c, viewer, role),
     };

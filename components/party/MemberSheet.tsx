@@ -16,6 +16,9 @@ import { sameActor } from "@/modules/party/identity";
 import { useMembers } from "@/modules/party/useMembers";
 import { addedByMember, votesByMember } from "@/modules/party/votes";
 import MemberRow from "./MemberRow";
+import { CommentComposer, CommentThread } from "./MemberComments";
+import { useTripComments } from "@/modules/party/useTripComments";
+import type { TripCommentView } from "@/modules/party/comments";
 import GurumiPicker from "@/components/companion/GurumiPicker";
 import { formatGurumiStyle, gurumiOf, type GurumiStyle } from "@/modules/companion/gurumiStyle";
 
@@ -44,6 +47,11 @@ export interface MemberSheetProps {
    * 일행 탭에 그대로 놓이고, 닫기 버튼·어두운 배경·Esc 가 없다.
    */
   inline?: boolean;
+  /**
+   * 일행 코멘트를 사람 줄 아래에 붙일지(2026-11-18 오너: "일행 코멘트랑 일행 정보를 합치고 싶은데").
+   * 초안 여행처럼 코멘트가 없는 곳은 끈다.
+   */
+  commentsOn?: boolean;
 }
 
 export default function MemberSheet({
@@ -55,11 +63,31 @@ export default function MemberSheet({
   onLeave,
   onClose,
   inline = false,
+  commentsOn = false,
 }: MemberSheetProps) {
   const { members, me, loading, busy, problem, leave, setGurumi } = useMembers(tripId);
+  const talk = useTripComments(tripId, commentsOn);
   const [pickingGurumi, setPickingGurumi] = useState(false);
   const myIndex = members.findIndex((m) => sameActor(m.actor, me?.actor ?? null));
   const myGurumi = myIndex >= 0 ? gurumiOf(members[myIndex].gurumi, myIndex) : null;
+
+  /**
+   * 코멘트를 사람 줄로 나눈다. 내 글은 내 줄로(서버가 "나"로 보내 준다 — 목업 주최자처럼 일행 기록 없이도 내 줄이 있다).
+   * 목록에 없는 사람(나간 일행)의 글은 목록 끝에 따로 모은다 — 버리면 대화가 끊긴다.
+   */
+  const myMemberId = myIndex >= 0 ? members[myIndex].id : null;
+  const byMember = new Map<string, TripCommentView[]>();
+  const orphans: TripCommentView[] = [];
+  for (const c of talk.comments) {
+    const key = c.mine && myMemberId ? myMemberId : c.authorMemberId;
+    if (key && members.some((m) => m.id === key)) {
+      const list = byMember.get(key) ?? [];
+      list.push(c);
+      byMember.set(key, list);
+    } else {
+      orphans.push(c);
+    }
+  }
 
   async function pickGurumi(next: GurumiStyle) {
     if (await setGurumi(formatGurumiStyle(next))) onGurumiChange?.(next);
@@ -116,7 +144,7 @@ export default function MemberSheet({
               <Users aria-hidden size={18} strokeWidth={1.75} className="mr-1.5 inline align-[-3px]" />일행 {members.length > 0 && `${members.length}명`}
             </h2>
             <p className="mt-0.5 text-xs text-muted">
-              이 여행을 같이 보고 있는 사람들이에요
+              {commentsOn ? "같이 가는 사람들과 한마디씩 — 모두에게 보여요" : "이 여행을 같이 보고 있는 사람들이에요"}
             </p>
           </div>
           {!inline && (
@@ -163,10 +191,21 @@ export default function MemberSheet({
                       }
                     : undefined
                 }
+                comments={commentsOn ? <CommentThread comments={byMember.get(member.id) ?? []} state={talk} /> : undefined}
               />
             ))}
           </ul>
         )}
+
+        {/* 나간 일행이 남긴 말 — 줄이 없어 목록 끝에 누가 썼는지와 같이 */}
+        {commentsOn && orphans.length > 0 && (
+          <div className="mt-2 border-t border-line/60 pt-3">
+            <p className="mb-1.5 text-xs font-medium text-muted-soft">목록에 없는 일행이 남긴 말</p>
+            <CommentThread comments={orphans} state={talk} withAuthor />
+          </div>
+        )}
+
+        {commentsOn && <CommentComposer state={talk} />}
 
 
         {problem && (

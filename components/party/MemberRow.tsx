@@ -29,6 +29,8 @@ export interface MemberRowProps {
    * 있으면 내 구르미를 누르거나 "바꾸기"를 눌러 열고, 고르는 칸(picker)은 이 줄 바로 아래에 펼친다.
    */
   gurumiEdit?: { open: boolean; onToggle: () => void; picker: React.ReactNode };
+  /** 이 사람이 남긴 코멘트 — 줄 바로 아래에 붙는다(2026-11-18 오너: 일행 정보와 코멘트 합치기). */
+  comments?: React.ReactNode;
 }
 
 /** 권한별 칩 색 — RoleBanner 와 같은 기준이다(제한이 있는 쪽을 눈에 띄게). */
@@ -55,6 +57,7 @@ export default function MemberRow({
   previewRole,
   onRoleChange,
   gurumiEdit,
+  comments,
 }: MemberRowProps) {
   // 펼치는 칸과 두 토글 버튼을 aria-controls 로 잇는다(Codex 검증 — 어디가 열리는지 화면 읽기에 알린다)
   const pickerId = useId();
@@ -142,6 +145,7 @@ export default function MemberRow({
           {gurumiEdit.picker}
         </div>
       )}
+      {comments}
     </li>
   );
 }

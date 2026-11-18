@@ -100,6 +100,9 @@ export default function TripMap({
           clickableIcons: false,
           mapTypeControl: false,
           streetViewControl: false,
+          // 오른쪽 아래 확대·이동 버튼(▾)이 "내 위치 보기" 뒤에 깔렸다(2026-11-18 오너 지적 화면).
+          //   폰은 두 손가락으로 확대하니 끈다 — 지도 오른쪽 아래는 내 위치 버튼 자리.
+          cameraControl: false,
         });
         setStatus("ready");
       })

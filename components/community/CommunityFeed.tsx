@@ -267,18 +267,31 @@ function SharedCard({ route: r, onChanged }: { route: SharedRouteView; onChanged
   /** 내 글에 사진 더 붙이는 중 — 몇 장 중 몇 장째 */
   const [adding, setAdding] = useState<{ done: number; total: number } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const busyRef = useRef(false);
   const days = open ? r.days : r.days.slice(0, 1);
   const room = PHOTOS_MAX - r.photos.length;
   const onDeleted = onChanged;
 
   /** 사진을 한 장씩 올리고(안 붙음) → 이 글에 붙인다. 붙이지 못하면 올려 둔 사진을 지운다. */
   async function addPhotos(files: File[]) {
-    if (files.length === 0 || adding) return;
+    // ref 로 바로 잠근다 — state(adding)는 다음 렌더까지 안 바뀌어 연달아 고르면 둘 다 통과했다(Codex 872c53f ③)
+    if (files.length === 0 || busyRef.current) return;
     const picked = files.slice(0, Math.max(0, room));
     setProblem(files.length > room ? `사진은 글마다 ${PHOTOS_MAX}장까지예요` : null);
     if (picked.length === 0) return;
+    busyRef.current = true;
     const paths: string[] = [];
     let lastError: string | null = null;
+    /**
+     * 붙지 못한 사진을 지운다 — **기다린다**(Codex ②). 못 지운 게 있으면 알려 준다(서버가 6시간 뒤 정리).
+     *   붙이기 응답만 끊기고 실제로는 붙었어도 안전하다: 서버는 "아직 안 붙은" 사진만 지운다.
+     */
+    const cleanup = async (): Promise<boolean> => {
+      const results = await Promise.allSettled(
+        paths.map((p) => fetch(`/api/community/photos?path=${encodeURIComponent(p)}`, { method: "DELETE" })),
+      );
+      return results.every((x) => x.status === "fulfilled" && (x.value.ok || x.value.status === 404));
+    };
     setAdding({ done: 0, total: picked.length });
     try {
       // 한 장씩 차례로 — 올리기 창과 같은 이유(서버 분당 상한·폰 메모리)
@@ -304,17 +317,20 @@ function SharedCard({ route: r, onChanged }: { route: SharedRouteView; onChanged
         body: JSON.stringify({ photos: paths }),
       });
       if (!res.ok) {
-        // 붙지 않은 사진은 주인 없는 파일이 된다 — 바로 지운다(서버도 6시간 뒤 정리)
-        for (const p of paths) void fetch(`/api/community/photos?path=${encodeURIComponent(p)}`, { method: "DELETE" });
-        setProblem(await errorOf(res, "사진을 붙이지 못했어요"));
+        const why = await errorOf(res, "사진을 붙이지 못했어요");
+        const cleaned = await cleanup();
+        setProblem(cleaned ? why : `${why} (올려 둔 사진은 잠시 뒤 자동으로 지워져요)`);
         return;
       }
       if (lastError) setProblem(`일부 사진은 못 올렸어요 — ${lastError}`);
       onChanged();
     } catch {
-      for (const p of paths) void fetch(`/api/community/photos?path=${encodeURIComponent(p)}`, { method: "DELETE" });
-      setProblem("연결이 안 돼 사진을 붙이지 못했어요");
+      const cleaned = await cleanup();
+      setProblem(
+        cleaned ? "연결이 안 돼 사진을 붙이지 못했어요" : "연결이 안 돼 사진을 붙이지 못했어요 (올려 둔 사진은 잠시 뒤 자동으로 지워져요)",
+      );
     } finally {
+      busyRef.current = false;
       setAdding(null);
     }
   }

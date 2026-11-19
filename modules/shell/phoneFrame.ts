@@ -8,6 +8,9 @@
 /** 이 너비보다 넓으면 폰 틀로 감싼다. */
 export const FRAME_FROM_PX = 640;
 
+/** PhoneFrame 의 iframe 표시 — 틀 안 화면이 "구르미 폰 틀 안"인지 이것으로 안다. */
+export const PHONE_FRAME_ATTR = "data-gurumi-phone-frame";
+
 export interface FrameInput {
   /** 이미 다른 창(iframe) 안인가 — 다른 사이트라 알 수 없으면 true 로 넘긴다. */
   inFrame: boolean;
@@ -47,8 +50,9 @@ export function framesThisWindow(): boolean {
 export function replaceTopIfFramed(path: string): boolean {
   if (typeof window === "undefined" || window.self === window.top || !window.top) return false;
   try {
-    // 다른 사이트 틀이면 여기서 막힌다 — 그땐 틀 안만 옮긴다
-    void window.top.location.pathname;
+    // **구르미 폰 틀**(PhoneFrame 의 iframe)일 때만 — 같은 사이트의 다른 iframe 이 바깥 창을 옮기면 안 된다(Codex 19720ae).
+    //   다른 사이트 틀이면 frameElement 가 null 이거나 접근에서 막힌다 — 그땐 틀 안만 옮긴다.
+    if (window.frameElement?.getAttribute(PHONE_FRAME_ATTR) == null) return false;
     window.top.location.replace(path);
     return true;
   } catch {

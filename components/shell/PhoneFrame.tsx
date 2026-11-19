@@ -14,7 +14,7 @@
 //   · 걷어낼 화면 안의 편집기는 `usePhoneFrameHost()` 로 "곧 틀 안으로 옮겨진다"를 알 수 있다 —
 //     한 번만 해야 하는 일(초안을 폰 여행으로 저장 등)은 틀 안 화면에 맡긴다(modules/shell/phoneFrame.ts).
 import { createContext, useContext, useLayoutEffect, useState } from "react";
-import { framesThisWindow } from "@/modules/shell/phoneFrame";
+import { framesThisWindow, PHONE_FRAME_ATTR } from "@/modules/shell/phoneFrame";
 
 /** PhoneFrame 이 감싼 화면이면 true. 틀로 옮겨질지는 `framesThisWindow()` 로 본다. */
 const PhoneFrameHost = createContext(false);
@@ -53,6 +53,7 @@ export default function PhoneFrame({ children }: { children: React.ReactNode }) 
         </div>
         <iframe
           src={src}
+          {...{ [PHONE_FRAME_ATTR]: "" }}
           title="구르미 앱 화면"
           className="w-full flex-1 rounded-b-[38px] border-0 bg-paper"
           // 같은 사이트라 쿠키·저장소가 그대로 이어진다. 위치·클립보드는 앱 기능(내 위치·초대 링크 복사)에 쓴다.

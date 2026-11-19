@@ -87,6 +87,8 @@ import { gurumiOf, type GurumiStyle } from "@/modules/companion/gurumiStyle";
 import { isTravelling, souvenirFor, souvenirTripKey, souvenirUnlocked } from "@/modules/companion/souvenir";
 import { stopFromImported, type ImportablePlace } from "@/modules/trip/importPlaces";
 import SaveTripControl from "./SaveTripControl";
+import { usePhoneFrameHost } from "@/components/shell/PhoneFrame";
+import { framesThisWindow, replaceTopIfFramed } from "@/modules/shell/phoneFrame";
 import { applyIdMap, type SaveResponse } from "@/modules/trip/tripRows";
 import DayTabs, { ALL_DAYS, formatDate, type DaySelection } from "./DayTabs";
 import StopList from "./StopList";
@@ -231,9 +233,13 @@ export default function RouteEditor({
   //   /trip/local/<id> 로 옮긴다 → 새로고침해도 남고 마이페이지 "내 여행"에 보인다. 저장이 막힌 브라우저면 예전처럼
   //   이 화면에서만 편집한다(아래 안내 문구가 그대로 "새로고침하면 처음 상태").
   const promoted = useRef(false);
+  const inPhoneFrameHost = usePhoneFrameHost();
   useEffect(() => {
     // 개발 모드(StrictMode)는 effect 를 두 번 돌린다 — 여행이 둘 생기지 않게 한 번만
     if (initialTrip.id !== "trip_draft" || promoted.current) return;
+    // 넓은 창의 데모: 이 화면은 곧 걷어지고 폰 틀(iframe) 안에 같은 주소가 다시 뜬다 — 저장은 틀 안 화면이 한다.
+    //   여기서도 저장하면 여행이 둘 생기고, 계획(sessionStorage)도 먼저 저장한 쪽이 지워 버린다(2026-11-19 QA).
+    if (inPhoneFrameHost && framesThisWindow()) return;
     promoted.current = true;
     let plans: DraftPlan[] = [];
     try {
@@ -256,7 +262,8 @@ export default function RouteEditor({
       } catch {
         /* 못 지워도 여행은 저장됐다 */
       }
-      router.replace(`/trip/local/${id}`);
+      const path = `/trip/local/${id}`;
+      if (!replaceTopIfFramed(path)) router.replace(path);
       return;
     }
     setDraftSaveFail(result.reason);

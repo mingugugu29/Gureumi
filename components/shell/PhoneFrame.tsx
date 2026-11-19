@@ -11,10 +11,19 @@
 //   · 폰(좁은 창)·iframe 안·`?frame=0` → 아무것도 안 하고 그대로 그린다.
 //   · 넓은 창 → 처음 그린 화면을 걷어내고 가운데 폰 모양 틀에 같은 주소를 띄운다.
 //     (useLayoutEffect 라 화면에 칠해지기 전에 바뀐다 — 넓은 화면이 번쩍 보이지 않는다.)
-import { useLayoutEffect, useState } from "react";
+//   · 걷어낼 화면 안의 편집기는 `usePhoneFrameHost()` 로 "곧 틀 안으로 옮겨진다"를 알 수 있다 —
+//     한 번만 해야 하는 일(초안을 폰 여행으로 저장 등)은 틀 안 화면에 맡긴다(modules/shell/phoneFrame.ts).
+import { createContext, useContext, useLayoutEffect, useState } from "react";
+import { framesThisWindow } from "@/modules/shell/phoneFrame";
 
-/** 이 너비보다 넓으면 폰 틀로 감싼다. */
-const FRAME_FROM_PX = 640;
+/** PhoneFrame 이 감싼 화면이면 true. 틀로 옮겨질지는 `framesThisWindow()` 로 본다. */
+const PhoneFrameHost = createContext(false);
+
+/** 이 화면이 PhoneFrame 안에 그려졌나. 틀 밖이면 false 라 기존 동작 그대로. */
+export function usePhoneFrameHost(): boolean {
+  return useContext(PhoneFrameHost);
+}
+
 const PHONE_W = 390;
 const PHONE_H = 844;
 
@@ -22,18 +31,11 @@ export default function PhoneFrame({ children }: { children: React.ReactNode }) 
   const [src, setSrc] = useState<string | null>(null);
 
   useLayoutEffect(() => {
-    let inFrame = false;
-    try {
-      inFrame = window.self !== window.top;
-    } catch {
-      inFrame = true; // 다른 사이트 틀 안 — 건드리지 않는다
-    }
-    const url = new URL(window.location.href);
-    if (inFrame || url.searchParams.get("frame") === "0" || window.innerWidth < FRAME_FROM_PX) return;
-    setSrc(url.pathname + url.search);
+    if (!framesThisWindow()) return;
+    setSrc(window.location.pathname + window.location.search);
   }, []);
 
-  if (!src) return <>{children}</>;
+  if (!src) return <PhoneFrameHost.Provider value>{children}</PhoneFrameHost.Provider>;
 
   const wide = new URL(src, "http://x");
   wide.searchParams.set("frame", "0");

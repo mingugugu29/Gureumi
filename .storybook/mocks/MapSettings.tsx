@@ -20,7 +20,7 @@ export function MapSettings({ children }: { children: ReactNode }) {
   }
   return <>
     <details className="border-b border-line bg-surface px-4 py-3 text-ink">
-      <summary className="cursor-pointer text-sm font-semibold">Google 지도 API 키 {applied ? '· 실제 지도 사용' : '· 입력해서 실제 지도 연결'}</summary>
+      <summary className="cursor-pointer text-sm font-semibold">Google 지도 API 키 {applied ? '· 키 적용됨' : '· 입력해서 실제 지도 연결'}</summary>
       <div className="mx-auto mt-3 max-w-xl space-y-3">
         <p className="text-xs text-muted">브라우저용 키를 입력하면 지도와 여행지 검색을 Google에 연결합니다. 키는 Google에 전달되며 API 사용료가 발생할 수 있어요. 파일·브라우저 저장소에는 저장하지 않습니다. 연결하면 현재 예시가 처음으로 돌아갑니다.</p>
         {!applied ? <>

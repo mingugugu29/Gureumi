@@ -249,7 +249,7 @@ export default function TripMap({
 
   return (
     <div className="relative h-full min-h-[320px] w-full overflow-hidden rounded-2xl border border-line shadow-soft">
-      <div ref={containerRef} className="h-full w-full" />
+      <div ref={containerRef} data-testid="trip-map-canvas" className="absolute inset-0" />
 
       {/* 날씨 — 지도가 떠 있을 때만. 로딩/오류 화면 위에 비가 내리면 그냥 고장난 화면이다. */}
       {status === "ready" && (

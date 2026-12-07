@@ -29,7 +29,7 @@ export function MapSettings({ children }: { children: ReactNode }) {
           <button type="button" onClick={connect} className="btn-solid px-4 py-2 text-sm">실제 지도 연결</button>
         </> : <p role="status" className="text-sm">키를 적용했어요. 지도에서 연결 결과를 확인해 주세요. 키를 바꾸거나 연결을 해제하려면 새로고침하세요.</p>}
         {error && <p role="alert" className="text-sm text-amber-700">{error}</p>}
-        <p className="text-xs text-muted">Google Cloud에서 Maps JavaScript API와 Places API (New)를 활성화하고, 브라우저 키의 웹사이트 제한에 현재 localhost 주소를 허용해 주세요. 서버용 비밀 키는 입력하지 마세요.</p>
+        <p className="text-xs text-muted">Google Cloud에서 Maps JavaScript API와 Places API (New)를 활성화하고, 브라우저 키의 웹사이트 제한에 현재 주소를 허용해 주세요. (로컬: http://localhost:6006/* · 배포: https://mingugugu29.github.io/*) 서버용 비밀 키는 입력하지 마세요.</p>
       </div>
     </details>
     {/* shortcut: 앱 로더가 성공한 키를 캐시하므로 세션 중 키 교체는 새로고침, 반복 키 교체가 필요하면 로더를 개선한다. */}

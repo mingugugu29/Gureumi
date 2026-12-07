@@ -17,6 +17,7 @@ const config: Config = {
     "./app/**/*.{ts,tsx}",
     "./components/**/*.{ts,tsx}",
     "./modules/**/*.{ts,tsx}",
+    "./stories/**/*.{ts,tsx}",
   ],
   theme: {
     extend: {

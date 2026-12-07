@@ -1,0 +1,368 @@
+[
+  {
+    "source": "components/AddressSearch.tsx",
+    "component": "AddressSearch",
+    "id": "catalog-addresssearch",
+    "title": "컴포넌트/기본·코스/AddressSearch"
+  },
+  {
+    "source": "components/community/CommunityFeed.tsx",
+    "component": "CommunityFeed",
+    "id": "catalog-communityfeed",
+    "title": "컴포넌트/커뮤니티/CommunityFeed"
+  },
+  {
+    "source": "components/community/ShareRouteSheet.tsx",
+    "component": "ShareRouteSheet",
+    "id": "catalog-shareroutesheet",
+    "title": "컴포넌트/커뮤니티/ShareRouteSheet"
+  },
+  {
+    "source": "components/companion/GurumiAvatar.tsx",
+    "component": "GurumiAvatar",
+    "id": "catalog-gurumiavatar",
+    "title": "컴포넌트/구르미 캐릭터/GurumiAvatar"
+  },
+  {
+    "source": "components/companion/GurumiBagSheet.tsx",
+    "component": "GurumiBagSheet",
+    "id": "catalog-gurumibagsheet",
+    "title": "컴포넌트/구르미 캐릭터/GurumiBagSheet"
+  },
+  {
+    "source": "components/companion/GurumiPicker.tsx",
+    "component": "GurumiPicker",
+    "id": "catalog-gurumipicker",
+    "title": "컴포넌트/구르미 캐릭터/GurumiPicker"
+  },
+  {
+    "source": "components/companion/GurumiStage.tsx",
+    "component": "GurumiStage",
+    "id": "catalog-gurumistage",
+    "title": "컴포넌트/구르미 캐릭터/GurumiStage"
+  },
+  {
+    "source": "components/CourseTimeline.tsx",
+    "component": "CourseTimeline",
+    "id": "catalog-coursetimeline",
+    "title": "컴포넌트/기본·코스/CourseTimeline"
+  },
+  {
+    "source": "components/FeedbackButton.tsx",
+    "component": "FeedbackButton",
+    "id": "catalog-feedbackbutton",
+    "title": "컴포넌트/기본·코스/FeedbackButton"
+  },
+  {
+    "source": "components/home/CoverGurumi.tsx",
+    "component": "CoverGurumi",
+    "id": "catalog-covergurumi",
+    "title": "컴포넌트/홈/CoverGurumi"
+  },
+  {
+    "source": "components/home/DreamSky.tsx",
+    "component": "DreamSky",
+    "id": "catalog-dreamsky",
+    "title": "컴포넌트/홈/DreamSky"
+  },
+  {
+    "source": "components/home/HomeEntry.tsx",
+    "component": "HomeEntry",
+    "id": "catalog-homeentry",
+    "title": "컴포넌트/홈/HomeEntry"
+  },
+  {
+    "source": "components/me/MyInfo.tsx",
+    "component": "MyInfo",
+    "id": "catalog-myinfo",
+    "title": "컴포넌트/내 정보/MyInfo"
+  },
+  {
+    "source": "components/me/MyPosts.tsx",
+    "component": "MyPosts",
+    "id": "catalog-myposts",
+    "title": "컴포넌트/내 정보/MyPosts"
+  },
+  {
+    "source": "components/me/MyTrips.tsx",
+    "component": "MyTrips",
+    "id": "catalog-mytrips",
+    "title": "컴포넌트/내 정보/MyTrips"
+  },
+  {
+    "source": "components/MoodChips.tsx",
+    "component": "MoodChips",
+    "id": "catalog-moodchips",
+    "title": "컴포넌트/기본·코스/MoodChips"
+  },
+  {
+    "source": "components/party/InviteLinkReveal.tsx",
+    "component": "InviteLinkReveal",
+    "id": "catalog-invitelinkreveal",
+    "title": "컴포넌트/일행과 초대/InviteLinkReveal"
+  },
+  {
+    "source": "components/party/InviteRow.tsx",
+    "component": "InviteRow",
+    "id": "catalog-inviterow",
+    "title": "컴포넌트/일행과 초대/InviteRow"
+  },
+  {
+    "source": "components/party/InviteSheet.tsx",
+    "component": "InviteSheet",
+    "id": "catalog-invitesheet",
+    "title": "컴포넌트/일행과 초대/InviteSheet"
+  },
+  {
+    "source": "components/party/JoinForm.tsx",
+    "component": "JoinForm",
+    "id": "catalog-joinform",
+    "title": "컴포넌트/일행과 초대/JoinForm"
+  },
+  {
+    "source": "components/party/MemberComments.tsx",
+    "component": "CommentThread",
+    "id": "catalog-commentthread",
+    "title": "컴포넌트/일행과 초대/CommentThread"
+  },
+  {
+    "source": "components/party/MemberComments.tsx",
+    "component": "CommentComposer",
+    "id": "catalog-commentcomposer",
+    "title": "컴포넌트/일행과 초대/CommentComposer"
+  },
+  {
+    "source": "components/party/MemberRow.tsx",
+    "component": "MemberRow",
+    "id": "catalog-memberrow",
+    "title": "컴포넌트/일행과 초대/MemberRow"
+  },
+  {
+    "source": "components/party/MemberSheet.tsx",
+    "component": "MemberSheet",
+    "id": "catalog-membersheet",
+    "title": "컴포넌트/일행과 초대/MemberSheet"
+  },
+  {
+    "source": "components/party/RoleBanner.tsx",
+    "component": "RoleBanner",
+    "id": "catalog-rolebanner",
+    "title": "컴포넌트/일행과 초대/RoleBanner"
+  },
+  {
+    "source": "components/PlaceCard.tsx",
+    "component": "PlaceCard",
+    "id": "catalog-placecard",
+    "title": "컴포넌트/기본·코스/PlaceCard"
+  },
+  {
+    "source": "components/RadiusSlider.tsx",
+    "component": "RadiusSlider",
+    "id": "catalog-radiusslider",
+    "title": "컴포넌트/기본·코스/RadiusSlider"
+  },
+  {
+    "source": "components/settings/KeySettings.tsx",
+    "component": "KeySettings",
+    "id": "catalog-keysettings",
+    "title": "컴포넌트/설정/KeySettings"
+  },
+  {
+    "source": "components/settings/SettingsLauncher.tsx",
+    "component": "SettingsLauncher",
+    "id": "catalog-settingslauncher",
+    "title": "컴포넌트/설정/SettingsLauncher"
+  },
+  {
+    "source": "components/settings/ThemePicker.tsx",
+    "component": "ThemePicker",
+    "id": "catalog-themepicker",
+    "title": "컴포넌트/설정/ThemePicker"
+  },
+  {
+    "source": "components/ShareButton.tsx",
+    "component": "ShareButton",
+    "id": "catalog-sharebutton",
+    "title": "컴포넌트/기본·코스/ShareButton"
+  },
+  {
+    "source": "components/SharedCourseView.tsx",
+    "component": "SharedCourseView",
+    "id": "catalog-sharedcourseview",
+    "title": "컴포넌트/기본·코스/SharedCourseView"
+  },
+  {
+    "source": "components/shell/AppHeader.tsx",
+    "component": "AppHeader",
+    "id": "catalog-appheader",
+    "title": "컴포넌트/공통 레이아웃/AppHeader"
+  },
+  {
+    "source": "components/shell/PageShell.tsx",
+    "component": "PageShell",
+    "id": "catalog-pageshell",
+    "title": "컴포넌트/공통 레이아웃/PageShell"
+  },
+  {
+    "source": "components/shell/PhoneFrame.tsx",
+    "component": "PhoneFrame",
+    "id": "catalog-phoneframe",
+    "title": "컴포넌트/공통 레이아웃/PhoneFrame"
+  },
+  {
+    "source": "components/shell/ProfileButton.tsx",
+    "component": "ProfileButton",
+    "id": "catalog-profilebutton",
+    "title": "컴포넌트/공통 레이아웃/ProfileButton"
+  },
+  {
+    "source": "components/shell/ThemeToggle.tsx",
+    "component": "ThemeToggle",
+    "id": "catalog-themetoggle",
+    "title": "컴포넌트/공통 레이아웃/ThemeToggle"
+  },
+  {
+    "source": "components/trip/AutoFillBar.tsx",
+    "component": "AutoFillBar",
+    "id": "catalog-autofillbar",
+    "title": "컴포넌트/여행/AutoFillBar"
+  },
+  {
+    "source": "components/trip/Companion.tsx",
+    "component": "Companion",
+    "id": "catalog-companion",
+    "title": "컴포넌트/여행/Companion"
+  },
+  {
+    "source": "components/trip/DayPlanSheet.tsx",
+    "component": "DayPlanSheet",
+    "id": "catalog-dayplansheet",
+    "title": "컴포넌트/여행/DayPlanSheet"
+  },
+  {
+    "source": "components/trip/DayTabs.tsx",
+    "component": "DayTabs",
+    "id": "catalog-daytabs",
+    "title": "컴포넌트/여행/DayTabs"
+  },
+  {
+    "source": "components/trip/ImportFromTrips.tsx",
+    "component": "ImportFromTrips",
+    "id": "catalog-importfromtrips",
+    "title": "컴포넌트/여행/ImportFromTrips"
+  },
+  {
+    "source": "components/trip/LocalPlacePhoto.tsx",
+    "component": "LocalPlacePhoto",
+    "id": "catalog-localplacephoto",
+    "title": "컴포넌트/여행/LocalPlacePhoto"
+  },
+  {
+    "source": "components/trip/LocalTripEditor.tsx",
+    "component": "LocalTripEditor",
+    "id": "catalog-localtripeditor",
+    "title": "컴포넌트/여행/LocalTripEditor"
+  },
+  {
+    "source": "components/trip/MapWeather.tsx",
+    "component": "MapWeather",
+    "id": "catalog-mapweather",
+    "title": "컴포넌트/여행/MapWeather"
+  },
+  {
+    "source": "components/trip/RecommendSheet.tsx",
+    "component": "RecommendSheet",
+    "id": "catalog-recommendsheet",
+    "title": "컴포넌트/여행/RecommendSheet"
+  },
+  {
+    "source": "components/trip/RouteEditor.tsx",
+    "component": "RouteEditor",
+    "id": "catalog-routeeditor",
+    "title": "컴포넌트/여행/RouteEditor"
+  },
+  {
+    "source": "components/trip/SaveTripControl.tsx",
+    "component": "SaveTripControl",
+    "id": "catalog-savetripcontrol",
+    "title": "컴포넌트/여행/SaveTripControl"
+  },
+  {
+    "source": "components/trip/StopDetailSheet.tsx",
+    "component": "StopDetailSheet",
+    "id": "catalog-stopdetailsheet",
+    "title": "컴포넌트/여행/StopDetailSheet"
+  },
+  {
+    "source": "components/trip/StopList.tsx",
+    "component": "StopList",
+    "id": "catalog-stoplist",
+    "title": "컴포넌트/여행/StopList"
+  },
+  {
+    "source": "components/trip/StopSearchSheet.tsx",
+    "component": "StopSearchSheet",
+    "id": "catalog-stopsearchsheet",
+    "title": "컴포넌트/여행/StopSearchSheet"
+  },
+  {
+    "source": "components/trip/TidyBar.tsx",
+    "component": "TidyBar",
+    "id": "catalog-tidybar",
+    "title": "컴포넌트/여행/TidyBar"
+  },
+  {
+    "source": "components/trip/TravelJournal.tsx",
+    "component": "TravelJournal",
+    "id": "catalog-traveljournal",
+    "title": "컴포넌트/여행/TravelJournal"
+  },
+  {
+    "source": "components/trip/TravelModeIcon.tsx",
+    "component": "TravelModeIcon",
+    "id": "catalog-travelmodeicon",
+    "title": "컴포넌트/여행/TravelModeIcon"
+  },
+  {
+    "source": "components/trip/TravelModeToggle.tsx",
+    "component": "TravelModeToggle",
+    "id": "catalog-travelmodetoggle",
+    "title": "컴포넌트/여행/TravelModeToggle"
+  },
+  {
+    "source": "components/trip/TripCalendar.tsx",
+    "component": "TripCalendar",
+    "id": "catalog-tripcalendar",
+    "title": "컴포넌트/여행/TripCalendar"
+  },
+  {
+    "source": "components/trip/TripCreateForm.tsx",
+    "component": "TripCreateForm",
+    "id": "catalog-tripcreateform",
+    "title": "컴포넌트/여행/TripCreateForm"
+  },
+  {
+    "source": "components/trip/TripMap.tsx",
+    "component": "TripMap",
+    "id": "catalog-tripmap",
+    "title": "컴포넌트/여행/TripMap"
+  },
+  {
+    "source": "components/trip/TripTabBar.tsx",
+    "component": "TripTabBar",
+    "id": "catalog-triptabbar",
+    "title": "컴포넌트/여행/TripTabBar"
+  },
+  {
+    "source": "components/trip/WeatherBadge.tsx",
+    "component": "WeatherBadge",
+    "id": "catalog-weatherbadge",
+    "title": "컴포넌트/여행/WeatherBadge"
+  },
+  {
+    "source": "components/trip/YoutuberPlaces.tsx",
+    "component": "YoutuberPlaces",
+    "id": "catalog-youtuberplaces",
+    "title": "컴포넌트/여행/YoutuberPlaces"
+  }
+]

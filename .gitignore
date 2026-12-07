@@ -48,3 +48,8 @@ build.log
 .vercel
 .env*
 !.env.example
+
+# storybook
+storybook-static
+*storybook.log
+storybook-dev.log
